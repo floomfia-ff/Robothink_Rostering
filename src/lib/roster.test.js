@@ -539,3 +539,33 @@ console.log('move + diff: all checks passed')
 }
 console.log('centre rules: all checks passed')
 
+// Copy from a week: placements follow the preschool (block ids differ per week); OFF interns are left out,
+// part-timers are made available, and a venue the target day doesn't have is reported.
+{
+  const target = structuredClone(weeks[1])
+  const mon = weeks[0].days[0]
+  const intern = mon.blocks.flatMap((b) => b.coaches).map((c) => coaches.find((x) => x.id === c.id)).find((c) => c.employment_type === 'intern')
+  target.availability[intern.id][0] = 'off'
+  const pt = coaches.find((c) => c.employment_type === 'part-timer' && weeks[0].days.some((d) => R.placementOf(d, c.id)))
+  const ptDay = weeks[0].days.findIndex((d) => R.placementOf(d, pt.id))
+  target.availability[pt.id] = Array(7).fill('unavailable')
+  const shut = target.days[3].blocks.find((b) => b.kind === 'lesson')
+  shut.noLesson = true
+  const { skipped, missing } = R.copyPlacements(target, weeks[0], coaches)
+  assert.ok(skipped.includes(`${intern.name} (${mon.label})`), 'OFF intern left out')
+  for (const s of skipped) {
+    const [, name, label] = /^(.+) \((\w+)\)$/.exec(s)
+    const c = coaches.find((x) => x.name === name)
+    const d = target.days.find((x) => x.label === label)
+    assert.ok(c.employment_type === 'intern' && R.availability(target, c.id, d.key) !== 'available', `${s} really is off`)
+  }
+  assert.ok(missing.includes(`${shut.name} (${target.days[3].label})`), 'No Lesson venue reported')
+  assert.equal(R.availability(target, pt.id, target.days[ptDay].key), 'available', 'part-timer made available')
+  for (const b of target.days[0].blocks.filter((x) => x.kind === 'lesson')) {
+    const from = mon.blocks.find((x) => x.schoolId === b.schoolId)
+    assert.deepEqual(b.coaches, from.coaches.filter((c) => c.id !== intern.id), `${b.name} copied with roles`)
+  }
+  assert.ok(target.days.every((d) => new Set(d.blocks.flatMap((b) => b.coaches.map((c) => c.id))).size === d.blocks.flatMap((b) => b.coaches).length), 'nobody twice a day')
+}
+console.log('copy from a week: all checks passed')
+

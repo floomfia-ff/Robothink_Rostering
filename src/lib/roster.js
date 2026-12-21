@@ -215,6 +215,43 @@ export function clearCoaches(week) {
   for (const d of week.days) for (const b of d.blocks) b.coaches = []
 }
 
+// "Copy from a week": `week` (a clone) gets `source`'s placements and roles instead of its own. Lessons match
+// by preschool, weekend programmes and OTHERS by name. Interns who are OFF / X that day are left out; part-timers
+// are X on every day they aren't placed, so copying one in makes them available that day. Returns what was left
+// out, as "Name (MON)" for coaches and "Venue (MON)" for a venue this week doesn't have or has No Lesson.
+export function copyPlacements(week, source, coaches) {
+  const byId = Object.fromEntries(coaches.map((c) => [c.id, c]))
+  const skipped = []
+  const missing = []
+  clearCoaches(week)
+  for (const day of week.days) {
+    const seen = new Set()
+    for (const s of getDay(source, day.key)?.blocks ?? []) {
+      if (!s.coaches.length) continue
+      const b = day.blocks.find((x) => (s.kind === 'lesson' ? x.kind === 'lesson' && x.schoolId === s.schoolId : x.kind === s.kind && x.name === s.name))
+      if (!b || b.noLesson) {
+        missing.push(`${s.name} (${day.label})`)
+        continue
+      }
+      for (const c of s.coaches) {
+        const coach = byId[c.id]
+        if (!coach || seen.has(c.id)) continue
+        if (availability(week, c.id, day.key) !== 'available') {
+          if (coach.employment_type === 'intern') {
+            skipped.push(`${coach.name} (${day.label})`)
+            continue
+          }
+          week.availability[c.id] ??= Array(week.days.length).fill('unavailable')
+          week.availability[c.id][dayIndex(week, day.key)] = 'available'
+        }
+        seen.add(c.id)
+        b.coaches.push({ id: c.id, role: c.role })
+      }
+    }
+  }
+  return { skipped, missing }
+}
+
 // No Lesson frees the coaches (interns fall back to WCP).
 export function setNoLesson(week, dayKey, blockId, on) {
   const block = getDay(week, dayKey).blocks.find((b) => b.id === blockId)

@@ -180,7 +180,7 @@ export function ActionButton({ action, ask, label, working, done, failed = 'Fail
 }
 
 export default function HeaderControls() {
-  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, changes, clearChanges, autoGenerate, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, rules, saving, planError, unmatchedSchools, highlight, setHighlight, canUndo, canRedo, undo, redo } =
+  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, changes, clearChanges, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, rules, saving, planError, unmatchedSchools, highlight, setHighlight, canUndo, canRedo, undo, redo } =
     useRoster()
 
   // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); typing boxes keep their own undo.
@@ -207,6 +207,12 @@ export default function HeaderControls() {
       title: `Clear all coaches in ${week.label}?`,
       body: 'Every coach is taken off every school and programme this week. Days off and availability stay. Undo brings them back.',
       confirmLabel: 'Clear coaches',
+    })
+  const askCopy = (from) =>
+    confirm({
+      title: `Copy coaches from ${from.label}?`,
+      body: `Every coach in ${week.label} is replaced by where they were in ${from.label}. Anyone OFF or X this week is left out. Undo puts this week back.`,
+      confirmLabel: 'Copy coaches',
     })
   const askDelete = () =>
     confirm({
@@ -325,6 +331,25 @@ export default function HeaderControls() {
               </button>
             )}
           </span>
+          {/* only weeks already loaded: older ones are stubs until opened */}
+          <PillSelect
+            icon={<Calendar />}
+            value=""
+            onChange={async (e) => {
+              const from = weeks.find((w) => w.id === e.target.value)
+              if (from && (await askCopy(from))) copyWeek(from.id)
+            }}
+            disabled={!!busy}
+            aria-label="Copy coaches from another week"
+            title="Use another week's coaches as a preset for this one"
+          >
+            <option value="">Copy from a week…</option>
+            {weeks.filter((w) => w.id !== weekId && w.days).toReversed().map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.label}
+              </option>
+            ))}
+          </PillSelect>
           <ActionButton action={clearCoaches} ask={askClear} label={<span className="inline-flex items-center gap-1.5"><Eraser /> Clear coaches</span>} working="Clearing…" done="Cleared" disabled={!!busy} size="h-10 rounded-full px-4 text-sm" className="border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-red-200 hover:bg-red-50 hover:text-red-700" />
           <span className="inline-flex items-center gap-1">
             <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={`${PILL} w-10 justify-center`}>

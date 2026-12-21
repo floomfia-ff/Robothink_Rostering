@@ -210,6 +210,17 @@ export function RosterProvider({ children }) {
         say(`Added ${school.name}`)
       }),
     // Applies to the week that was open when clicked, even if the admin switches weeks meanwhile.
+    // Copies another (loaded) week's placements into this one; undo puts this week back.
+    copyWeek: (sourceId) => {
+      const source = roster.weeks.find((w) => w.id === sourceId)
+      if (busy || !source?.days) return
+      const filled = structuredClone(week)
+      const { skipped, missing } = R.copyPlacements(filled, source, coaches)
+      edit((w) => Object.assign(w, { days: filled.days, availability: filled.availability }))
+      setChanges(null)
+      const left = [...skipped.map((s) => `${s} is off`), ...missing.map((s) => `${s} isn't on this week`)]
+      say(`Copied coaches from ${source.label}${left.length ? `. Not copied: ${left.join('; ')}` : ''}`, left.length > 0)
+    },
     autoGenerate: () =>
       run('Generating', async () => {
         const filled = structuredClone(week) // filled in the browser; there is no server call
