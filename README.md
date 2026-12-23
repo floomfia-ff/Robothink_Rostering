@@ -70,11 +70,15 @@ On each weekday it fills every preschool in this order:
 3. Every school gets an **Advanced** coach first (an **Intermediate** if the Advanced run out), then schools fill up
    to their target. The school with the most kids per coach always picks next and takes its **nearest free coach**,
    avoiding a second Advanced coach where one is already placed so they spread across schools.
-4. **Swaps to cut travel.** Two coaches of the same type (intern with intern, part-timer with part-timer) trade
-   schools when that shortens their trips together, at any level, as long as neither school loses its Advanced or
-   Intermediate coach. Fixed coaches never trade.
+4. **Swaps for short trips, shared fairly.** Two coaches of the same type (intern with intern, part-timer with
+   part-timer) trade places when it makes the week fairer: an extra minute counts for more on whoever has travelled
+   most since Monday. An intern waiting at WCP can take a farther one's place. No school loses its Advanced or
+   Intermediate coach, and fixed coaches never trade. Coaches without travel times aren't traded.
 5. The highest-level coach at each school becomes its **Lead** (\*). **Anyone not needed stays at WCP.** Coaches you
-   placed by hand are never moved.
+   placed by hand are never moved, unless you choose **Start fresh**.
+
+On a week that already has coaches it asks first. **Fill gaps only** keeps everyone where they are. **Start fresh**
+takes them off and fills the week again; days off, No Lesson, Shadows and OTHERS stay.
 
 Interns get one weekday off (Tuesday or Wednesday) and one weekend day off; weekend coaches are split evenly between
 Saturday and Sunday. All the numbers are set on the **Rules** tab.

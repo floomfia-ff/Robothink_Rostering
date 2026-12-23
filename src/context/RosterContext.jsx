@@ -221,10 +221,12 @@ export function RosterProvider({ children }) {
       const left = [...skipped.map((s) => `${s} is off`), ...missing.map((s) => `${s} isn't on this week`)]
       say(`Copied coaches from ${source.label}${left.length ? `. Not copied: ${left.join('; ')}` : ''}`, left.length > 0)
     },
-    autoGenerate: () =>
+    // `answer` true = "Start fresh"; anything else keeps who is already placed and fills the gaps.
+    autoGenerate: (answer) =>
       run('Generating', async () => {
         const filled = structuredClone(week) // filled in the browser; there is no server call
-        R.autoFill(filled, coaches, roster.travelTimes ?? {}, roster.rules ?? [])
+        if (answer === true) R.startFresh(filled)
+        R.autoFill(filled, coaches, roster.travelTimes ?? {}, roster.rules ?? [], answer === true ? week : null)
         const diff = R.diffAssignments(week, filled)
         edit((w) => Object.assign(w, { days: filled.days, availability: filled.availability })) // days off it set, too
         setChanges({ weekId: week.id, ...diff, keys: new Set([...diff.added, ...diff.newLeads]) })

@@ -215,6 +215,13 @@ export function clearCoaches(week) {
   for (const d of week.days) for (const b of d.blocks) b.coaches = []
 }
 
+// "Start fresh" before Auto-Generate: takes off everyone it can put back. Shadows and OTHERS are placed by hand only.
+const refillable = (b, c) => b.kind !== 'other' && c.role !== 'shadow'
+export const hasCoaches = (week) => week.days.some((d) => d.blocks.some((b) => b.coaches.some((c) => refillable(b, c))))
+export function startFresh(week) {
+  for (const d of week.days) for (const b of d.blocks) b.coaches = b.coaches.filter((c) => !refillable(b, c))
+}
+
 // "Copy from a week": `week` (a clone) gets `source`'s placements and roles instead of its own. Lessons match
 // by preschool, weekend programmes and OTHERS by name. Interns who are OFF / X that day are left out; part-timers
 // are X on every day they aren't placed, so copying one in makes them available that day. Returns what was left
@@ -352,11 +359,13 @@ export function pickLead(pool, leadCount) {
 
 // Draft fill: keep valid assignments, drop unavailable/double-booked coaches. Weekdays follow the Rules tab:
 // fixed coaches first, then each school's target (students / ratio, rounded up, never past the max) is filled,
-// a Lead Coach first, by the school with the most students per coach taking its nearest free coach; anyone left
-// stays at WCP. Weekends spread leftovers across running programmes and split coaches over Sat / Sun.
+// a Lead Coach first, by the school with the most students per coach taking its nearest free coach, then coaches
+// trade places to share the travel out; anyone left stays at WCP. Weekends spread leftovers across running programmes and split coaches over Sat / Sun.
 // Leads are shared out evenly. `travel` is { coachId: { schoolId: minutes } }, unknown times last.
 // shortcut: greedy, one school at a time; a full matching over all schools could lower total travel a little more.
-export function autoFill(week, coaches, travel = {}, rules = []) {
+// `before`: the week as it was, when `week` was just emptied by startFresh. It says which weekend programmes had a
+// class and who was in on both weekend days, which the emptied week can't.
+export function autoFill(week, coaches, travel = {}, rules = [], before = null) {
   const { ratio, max, fixed, centre } = ruleSettings(rules)
   const byId = Object.fromEntries(coaches.map((c) => [c.id, c]))
   const leadCount = {}
@@ -389,6 +398,7 @@ export function autoFill(week, coaches, travel = {}, rules = []) {
     for (const c of coaches) {
       const both = ['sat', 'sun'].every((k) => availability(week, c.id, k) === 'available')
       if (!both || placementOf(sat, c.id) || placementOf(sun, c.id)) continue
+      if (before && ['sat', 'sun'].every((k) => placementOf(getDay(before, k), c.id))) continue // was in on both: stays on both
       const fixedDay = ['sat', 'sun'].filter((k) => centreFor(centre, c.id, k)) // fixed at a centre on one of them: that one
       const day = fixedDay.length === 1 ? fixedDay[0] : count.sat <= count.sun ? 'sat' : 'sun'
       weekendDay[c.id] = day
@@ -396,6 +406,7 @@ export function autoFill(week, coaches, travel = {}, rules = []) {
     }
   }
 
+  const spent = {} // weekday travel minutes given out so far this week, for the trades in step 4
   for (const day of week.days) {
     const seen = new Set()
     for (const b of day.blocks) {
@@ -416,8 +427,12 @@ export function autoFill(week, coaches, travel = {}, rules = []) {
     const isDouble = (id) => isWeekend(day.key) && byId[id].employment_type === 'intern' && isWorking(week, otherWeekendDay, byId[id])
     free = free.filter((id) => !isDouble(id) && (!weekendDay[id] || weekendDay[id] === day.key))
     // Weekend programmes that take coaches: the ones already running, or all of them if none is.
-    const open = (programs) => (programs.some((b) => b.coaches.length) ? programs.filter((b) => b.coaches.length) : programs)
-    const emptiest = (list) => list.reduce((a, b) => (b.coaches.length < a.coaches.length ? b : a))
+    const had = before && getDay(before, day.key)?.blocks.filter(countedCoaches).map((b) => b.id)
+    const open = (programs) => {
+      const running = programs.filter((b) => countedCoaches(b) || had?.includes(b.id))
+      return running.length ? running : programs
+    }
+    const emptiest = (list) => list.reduce((a, b) => (countedCoaches(b) < countedCoaches(a) ? b : a))
     // 0. fixed at a centre today: weekdays they stay at WCP (never sent out); weekends they join that centre's
     // emptiest running programme (an empty one if none is running), when the centre has one that day
     for (const id of free.filter((x) => centreFor(centre, x, day.key))) {
@@ -435,7 +450,7 @@ export function autoFill(week, coaches, travel = {}, rules = []) {
     const level = (id) => rank(byId[id])
     const hasLevel = (b, lv) => b.coaches.some((c) => byId[c.id] && level(c.id) >= lv)
     const mins = (id, b) => travel[id]?.[b.schoolId] ?? Infinity
-    const placed = new Set() // coaches this run put on a weekday school; only these may be swapped below
+    const placed = new Set() // coaches this run put on a weekday school; only these and those left at WCP may trade below
     // The school with the most students per coach first on a tie; an empty school beats any staffed one.
     const load = (b) => mostStudents(b) / countedCoaches(b)
     // Moves one coach from `from` out of `free` into one of `blocks`: part-timers first, then anyone but a second
@@ -489,24 +504,33 @@ export function autoFill(week, coaches, travel = {}, rules = []) {
         placeNearest(under.filter((b) => load(b) === busiest))
       } else break
     }
-    // 4. two coaches placed above (same type: intern with intern, part-timer with part-timer) trade schools when both get
-    // a shorter trip, or when one saves more than twice what the other loses (so nobody is sent further for a small
-    // saving, but nobody is stuck with a 100-minute trip to save someone else a minute). Any level may trade, as long
-    // as neither school loses its Advanced or Intermediate coach by it. Fixed coaches never trade; Leads come after.
-    const worth = (dx, dy) => (dx <= 0 && dy <= 0 && dx + dy < 0) || -Math.min(dx, dy) > 2 * Math.max(dx, dy)
-    const same = (x, y) => byId[x].employment_type === byId[y].employment_type
-    const cover = (b) => [hasLevel(b, 2), hasLevel(b, 1)]
-    const kept = (before, after) => before.every((had, i) => !had || after[i])
-    for (let swapped = true; swapped; ) {
-      swapped = false
-      for (const a of lessons) for (const b of lessons) for (const x of a.coaches) for (const y of b.coaches) {
-        if (a === b || !placed.has(x.id) || !placed.has(y.id) || !same(x.id, y.id)) continue
-        if (!worth(mins(x.id, b) - mins(x.id, a), mins(y.id, a) - mins(y.id, b))) continue
-        const before = [cover(a), cover(b)]
-        ;[x.id, y.id] = [y.id, x.id]
-        if (kept(before[0], cover(a)) && kept(before[1], cover(b))) swapped = true
-        else [x.id, y.id] = [y.id, x.id] // a school would lose its Advanced / Intermediate coach: undo
+    // 4. weekdays: two coaches of the same type trade when it makes the week fairer, counting anyone left at WCP as a
+    // trip of 0, so a nearer intern there can take a farther one's place. Fairer = a lower sum of squared weekly
+    // minutes: every extra minute weighs more on whoever has travelled most. No trade when a trip time is unknown or
+    // a school would lose its Advanced or Intermediate coach. Fixed and hand-placed coaches stay; Leads come after.
+    if (!isWeekend(day.key)) {
+      const spots = [
+        ...lessons.flatMap((b) => b.coaches.filter((c) => placed.has(c.id)).map((c) => ({ c, b }))),
+        ...free.map((id) => ({ c: { id }, b: null })),
+      ]
+      const trip = (id, b) => (b ? mins(id, b) : 0)
+      const weekly = (id, b) => ((spent[id] ?? 0) + trip(id, b)) ** 2
+      const cover = (b) => [b && hasLevel(b, 2), b && hasLevel(b, 1)]
+      const kept = (before, after) => before.every((had, i) => !had || after[i])
+      for (let swapped = true; swapped; ) {
+        swapped = false
+        for (const x of spots) for (const y of spots) {
+          const [i, j] = [x.c.id, y.c.id]
+          if (x.b === y.b || byId[i].employment_type !== byId[j].employment_type) continue
+          const now = weekly(i, x.b) + weekly(j, y.b)
+          if (!Number.isFinite(now) || !(weekly(i, y.b) + weekly(j, x.b) < now)) continue
+          const before = [cover(x.b), cover(y.b)]
+          ;[x.c.id, y.c.id] = [j, i]
+          if (kept(before[0], cover(x.b)) && kept(before[1], cover(y.b))) swapped = true
+          else [x.c.id, y.c.id] = [i, j] // a school would lose its Advanced / Intermediate coach: undo
+        }
       }
+      for (const b of lessons) for (const c of b.coaches) if (Number.isFinite(mins(c.id, b))) spent[c.id] = (spent[c.id] ?? 0) + mins(c.id, b)
     }
     if (isWeekend(day.key)) {
       // Leftovers go to programmes that are running; only open an empty one if none are.

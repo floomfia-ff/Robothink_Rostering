@@ -5,8 +5,8 @@ import { trapTab } from '../lib/focusTrap.js'
 const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500'
 
 // "Are you sure?" in the site's own style, instead of the browser's grey pop-up. Escape, Cancel or the backdrop
-// close it; focus starts on Cancel so Enter never removes anything by accident.
-export default function ConfirmDialog({ title, children, confirmLabel = 'Remove', onConfirm, onClose }) {
+// close it; focus starts on Cancel so Enter never removes anything by accident. `altLabel` adds a second, milder answer.
+export default function ConfirmDialog({ title, children, confirmLabel = 'Remove', onConfirm, altLabel, onAlt, onClose }) {
   const cancel = useRef(null)
   const box = useRef(null)
   const opener = useRef(document.activeElement)
@@ -39,8 +39,20 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
             <div className="mt-1 text-sm text-slate-600">{children}</div>
           </div>
         </div>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button ref={cancel} type="button" onClick={onClose} className={`${BTN} text-slate-600 hover:bg-slate-100`}>Cancel</button>
+          {altLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                onAlt()
+                onClose()
+              }}
+              className={`${BTN} border border-slate-200 text-slate-700 hover:bg-slate-100`}
+            >
+              {altLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

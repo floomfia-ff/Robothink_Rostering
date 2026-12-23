@@ -380,6 +380,108 @@ for (const b of w.days[0].blocks.slice(2)) b.noLesson = true // just the two sch
 const pair = coaches.filter((c) => c.id === nearId || c.id === farId)
 R.autoFill(w, pair, { [nearId]: { [a1.schoolId]: 10, [a2.schoolId]: 11 }, [farId]: { [a1.schoolId]: 12, [a2.schoolId]: 100 } })
 assert.deepEqual([a1.coaches.map((c) => c.id), a2.coaches.map((c) => c.id)], [[farId], [nearId]], 'swapped to the shorter total')
+// fairer trades: an intern waiting at WCP can take a farther one's place, and long trips are shared over the week
+{
+  const team = ['advanced', 'intermediate', 'beginner'].map((coach_level, i) => ({ id: 901 + i, name: 'T' + i, active: true, employment_type: 'intern', coach_level }))
+  const [A, I, B] = team.map((c) => c.id)
+  const ids = (b) => b.coaches.map((c) => c.id).sort()
+  // only `days` have a lesson: one school each, with `students` children
+  const quiet = (people, days, students) => {
+    const wk = structuredClone(weeks[0])
+    wk.availability = Object.fromEntries(people.map((c) => [c.id, ['available', 'available', 'off', 'available', 'available', 'off', 'off']]))
+    for (const d of wk.days) for (const b of d.blocks) Object.assign(b, { coaches: [] }, b.kind === 'lesson' && { noLesson: true })
+    return [wk, ...days.map((k) => {
+      const b = wk.days.find((d) => d.key === k).blocks.find((x) => x.kind === 'lesson')
+      delete b.noLesson
+      b.slots = [{ time: '15:00 - 16:00', students }]
+      return b
+    })]
+  }
+  const run = (change = () => {}, rules = []) => {
+    const [wk, school] = quiet(team, ['mon'], 6)
+    const travel = { [A]: { [school.schoolId]: 10 }, [I]: { [school.schoolId]: 40 }, [B]: { [school.schoolId]: 58 } }
+    change(wk, school, travel)
+    R.autoFill(wk, team, travel, rules)
+    return ids(school)
+  }
+  assert.deepEqual(run(), [A, I], 'the nearer intern at WCP replaces the farther one')
+  assert.deepEqual(run((_, s, travel) => delete travel[I]), [A, B], 'no trip time: no trade')
+  assert.deepEqual(run(() => {}, [{ kind: 'fixed_coach', coach_id: I, base: 'WCP', days: ['mon'], active: true }]), [A, B], 'kept at WCP by a rule: no trade')
+  assert.deepEqual(run((wk) => (wk.availability[I][0] = 'off')), [A, B], 'OFF: no trade')
+  assert.deepEqual(run((_, s) => s.coaches.push({ id: B, role: 'coach' })), [A, B], 'placed by hand: no trade')
+
+  const two = team.slice(0, 2).map((c) => ({ ...c, coach_level: 'beginner' }))
+  const [F, G] = two.map((c) => c.id)
+  const [wk, mon, tue] = quiet(two, ['mon', 'tue'], 3)
+  R.autoFill(wk, two, { [F]: { [mon.schoolId]: 60, [tue.schoolId]: 50 }, [G]: { [mon.schoolId]: 90, [tue.schoolId]: 55 } })
+  assert.deepEqual([ids(mon), ids(tue)], [[F], [G]], 'whoever travelled Monday is spared Tuesday')
+}
+// Start fresh empties the week but keeps what Auto-Generate can't put back; Fill gaps (autoFill alone) moves nobody
+{
+  const placed = (x) => x.days.map((d) => d.blocks.map((b) => b.coaches.map((c) => c.id + c.role).sort().join(',')))
+  const wk = structuredClone(weeks[0])
+  const mon = wk.days[0].blocks[0]
+  const shadow = R.baseCoaches(wk, 'mon', 'WCP', coaches)[0].id
+  mon.coaches.push({ id: shadow, role: 'shadow' })
+  const others = (x) => x.days.flatMap((d) => d.blocks.filter((b) => b.kind === 'other').map((b) => b.coaches))
+  const [othersBefore, daysOff] = structuredClone([others(wk), wk.availability])
+  assert.ok(othersBefore.flat().length, 'the mock week has someone in OTHERS')
+  assert.equal(R.hasCoaches(wk), true)
+  R.startFresh(wk)
+  assert.equal(R.hasCoaches(wk), false, 'only Shadows and OTHERS left counts as empty')
+  assert.deepEqual(mon.coaches, [{ id: shadow, role: 'shadow' }], 'Shadow kept')
+  assert.deepEqual(others(wk), othersBefore, 'OTHERS kept')
+  assert.deepEqual(wk.availability, daysOff, 'days off kept')
+
+  // a part-timer picked in for a day is filled again that day
+  const filled = structuredClone(weeks[0])
+  const pt = coaches.find((c) => c.employment_type === 'part-timer' && filled.days.slice(0, 5).some((d) => R.placementOf(d, c.id)))
+  const day = filled.days.findIndex((d) => R.placementOf(d, pt.id))
+  R.autoFill(filled, coaches)
+  const again = structuredClone(filled)
+  R.autoFill(again, coaches)
+  assert.deepEqual(placed(again), placed(filled), 'Fill gaps moves nobody')
+  const redo = structuredClone(filled)
+  R.startFresh(redo)
+  // a new rule on a filled week: someone at one Friday school is now fixed at another
+  const [from, to] = filled.days[4].blocks.filter((b) => b.kind === 'lesson' && !b.noLesson)
+  const rule = { kind: 'fixed_coach', coach_id: from.coaches[0].id, school_id: to.schoolId, active: true }
+  R.autoFill(again, coaches, {}, [rule])
+  assert.equal(R.ruleWarnings(again, coaches, [rule]).length, 1, 'Fill gaps keeps them, with a warning')
+  R.autoFill(redo, coaches, {}, [rule])
+  assert.deepEqual(R.ruleWarnings(redo, coaches, [rule]), [], 'Start fresh follows a new rule')
+  assert.ok(R.placementOf(redo.days[day], pt.id), 'part-timer filled again on their day')
+}
+// Start fresh at weekends: only programmes that had a class are filled, and a part-timer on both days keeps both
+{
+  const programs = (x) => x.days.slice(5).flatMap((d) => d.blocks.filter((b) => b.kind === 'program'))
+  const freshRun = (before) => {
+    const wk = structuredClone(before)
+    R.startFresh(wk)
+    R.autoFill(wk, coaches, {}, [], before)
+    return wk
+  }
+  const noClass = programs(weeks[0]).filter((b) => !b.coaches.length).map((b) => b.id)
+  assert.equal(noClass.length, 2, 'the mock week has two programmes without a class')
+  assert.deepEqual(programs(freshRun(weeks[0])).filter((b) => !b.coaches.length).map((b) => b.id), noClass, 'No class stays No class')
+
+  // a week with only a Shadow in one programme: that programme isn't "running", so coaches still spread out
+  const shadowed = structuredClone(weeks[0])
+  const sat = shadowed.days[5]
+  sat.blocks.find((b) => b.kind === 'program' && b.coaches.length).coaches[0].role = 'shadow'
+  R.startFresh(shadowed)
+  R.autoFill(shadowed, coaches)
+  assert.ok(sat.blocks.filter((b) => b.kind === 'program' && R.countedCoaches(b)).length > 1, 'one Shadow does not pull everyone into its programme')
+
+  const twice = structuredClone(weeks[0])
+  const pt = coaches.find((x) => x.employment_type === 'part-timer' && !twice.days.slice(5).some((d) => R.placementOf(d, x.id))).id
+  for (const d of twice.days.slice(5)) {
+    d.blocks.find((b) => b.kind === 'program' && b.coaches.length).coaches.push({ id: pt, role: 'coach' })
+    twice.availability[pt][twice.days.indexOf(d)] = 'available'
+  }
+  const after = freshRun(twice)
+  assert.ok(after.days.slice(5).every((d) => R.placementOf(d, pt)), 'part-timer keeps both weekend days')
+}
 // no travel map keeps the old order
 const ta = structuredClone(weeks[0])
 const tb = structuredClone(weeks[0])

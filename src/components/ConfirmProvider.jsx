@@ -4,6 +4,7 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 // One "Are you sure?" window for the whole site, in its own style instead of the browser's grey pop-up.
 //   const confirm = useConfirm()
 //   if (await confirm({ title: 'Delete this week?', body: '…', confirmLabel: 'Delete week' })) deleteWeek()
+// With an `altLabel` there is a second button, which answers 'alt'.
 const ConfirmContext = createContext(async () => false)
 
 export function ConfirmProvider({ children }) {
@@ -32,6 +33,8 @@ export function ConfirmProvider({ children }) {
           title={ask.title}
           confirmLabel={ask.confirmLabel}
           onConfirm={() => settle(true)}
+          altLabel={ask.altLabel}
+          onAlt={() => settle('alt')}
           onClose={() => {
             settle(false)
             setAsk(null)

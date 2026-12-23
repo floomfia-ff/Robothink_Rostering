@@ -3,7 +3,7 @@ import { useRoster } from '../context/RosterContext.jsx'
 import { downloadXlsx, sheetCells, sheetFor } from '../lib/export.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
-import { coachDay, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings } from '../lib/roster.js'
+import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
 import { Alert, ArrowLeft, ArrowRight, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
@@ -154,16 +154,17 @@ function NewWeekPanel({ weeks, createWeek, busy, close }) {
 // A button that shows its own result: `working` while the action runs, then green "✓ done" or red "failed"
 // for a moment. The action resolves false for a failure and null when the admin cancelled (no message).
 const BTN = 'font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-50'
-// `ask`: an optional question (returns true / false) answered before anything starts, so the button only says
-// "Deleting…" once the answer is yes.
+// `ask`: an optional question answered before anything starts, so the button only says "Deleting…" once the answer
+// is yes. False stops here; any other answer is passed on to `action`.
 export function ActionButton({ action, ask, label, working, done, failed = 'Failed', className, disabled, size = 'rounded-lg px-3 py-1.5 text-sm' }) {
   const [state, setState] = useState('idle')
   const click = async () => {
-    if (ask && !(await ask())) return
+    const answer = ask ? await ask() : undefined
+    if (answer === false) return
     setState('working')
     let result
     try {
-      result = await action()
+      result = await action(answer)
     } catch {
       result = false
     }
@@ -202,6 +203,15 @@ export default function HeaderControls() {
   // ClipboardItem takes the promise so the copy still counts as part of the click
   const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': rosterPicture(week, coaches, everyone) })])
   const confirm = useConfirm()
+  const askGenerate = () =>
+    !hasCoaches(week)
+      ? 'alt'
+      : confirm({
+          title: 'This week already has coaches',
+          body: 'Start fresh takes them off and fills the week again, including anyone you placed by hand. Days off, No Lesson, Shadows and OTHERS stay. Fill gaps only keeps everyone where they are. Undo puts the week back.',
+          confirmLabel: 'Start fresh',
+          altLabel: 'Fill gaps only',
+        })
   const askClear = () =>
     confirm({
       title: `Clear all coaches in ${week.label}?`,
@@ -315,7 +325,7 @@ export default function HeaderControls() {
         </div>
 
         <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 print:hidden">
-          <ActionButton action={autoGenerate} label={<span className="inline-flex items-center gap-1.5"><Sparkle /> Auto-Generate Draft</span>} working="Generating…" done="Generated" failed="Couldn't generate" disabled={!!busy} size="h-10 rounded-full px-4 text-sm" className="bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100 hover:bg-indigo-100" />
+          <ActionButton action={autoGenerate} ask={askGenerate} label={<span className="inline-flex items-center gap-1.5"><Sparkle /> Auto-Generate Draft</span>} working="Generating…" done="Generated" failed="Couldn't generate" disabled={!!busy} size="h-10 rounded-full px-4 text-sm" className="bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100 hover:bg-indigo-100" />
           <span className="inline-flex items-center gap-1">
             <PopMenu
               trigger={<><Search /> {coachById[highlight]?.name ?? 'Find coaches'}</>}
