@@ -75,14 +75,16 @@ export async function saveDraft(roster) {
   // weeks first: they are the valuable data, so a bad venue edit can't block them
   for (const w of roster.weeks) {
     const i = baseline.weeks.findIndex((b) => b.id === w.id)
-    if (i >= 0 && JSON.stringify(baseline.weeks[i]) === JSON.stringify(w)) continue
-    const { updatedAt } = await request('PUT', `/weeks/${w.id}`, w)
-    // Carry the new save stamp forward, or the next save looks like someone
-    // else's edit and the server refuses it. Written onto the live object so
-    // the clone below matches it.
-    w.updatedAt = updatedAt
-    if (i >= 0) baseline.weeks[i] = structuredClone(w)
-    else baseline.weeks.push(structuredClone(w))
+    // The save stamp comes from the baseline, not from `w`: an undone week still carries an older one, and the
+    // server would refuse it as someone else's edit.
+    const next = i >= 0 ? { ...w, updatedAt: baseline.weeks[i].updatedAt } : w
+    if (i >= 0 && JSON.stringify(baseline.weeks[i]) === JSON.stringify(next)) continue
+    const { updatedAt } = await request('PUT', `/weeks/${w.id}`, next)
+    // The reply writes the time as "…083Z", the database as "…083+00:00" without trailing zeros, and the server
+    // compares them as text. Keep the database's form, or this page's next save is refused.
+    const saved = structuredClone({ ...next, updatedAt: updatedAt.replace(/\.?0*Z$/, '+00:00') })
+    if (i >= 0) baseline.weeks[i] = saved
+    else baseline.weeks.push(saved)
   }
   for (const s of sends) {
     await request('PATCH', s.path, s.patch)
