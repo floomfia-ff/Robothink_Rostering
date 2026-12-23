@@ -65,7 +65,8 @@ On each weekday it fills every preschool in this order:
 1. **Fixed coaches** go to their school (e.g. Kathleen → MBR East Coast). If their school has **No Lesson** that day
    (marked by hand, or a holiday on the lesson plan) they **stay at WCP** instead of being sent somewhere else; drag
    them by hand if you want them elsewhere. A coach fixed to a **centre** stays at WCP on their weekdays (never sent
-   to a preschool) and joins that centre's programme at weekends, on the days you picked.
+   to a preschool) and joins that centre's programme at weekends, on the days you picked. For weekend days you can also pick
+   the exact programme (say **WCP Coding**), so the same people get the same spot every week.
 2. Each school gets a **target**: kids ÷ *students per coach* (3), rounded up, never more than the **max** (4).
    8 kids → 3 coaches, 15 kids → 4.
 3. Every school gets an **Advanced** coach first (an **Intermediate** if the Advanced run out), then schools fill up

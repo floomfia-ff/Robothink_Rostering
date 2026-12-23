@@ -5,7 +5,7 @@ import SearchPick from './SearchPick.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { ActionButton } from './HeaderControls.jsx'
 import { Close, Info, Plus, Rules, School, Trash } from './coachIcons.jsx'
-import { WEEKDAYS } from '../lib/roster.js'
+import { WEEKDAYS, isWeekend } from '../lib/roster.js'
 
 // Rules Auto-Generate always follows. Each change goes straight to the server (see RosterContext addRule etc.).
 // Each row reads as the sentence the number finishes, so the setting says what it does without a separate label.
@@ -18,6 +18,8 @@ const CLASS_SIZES = [6, 9, 12, 15, 18]
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const CENTRES = ['WCP', 'DV']
 const dayList = (days) => DAYS.filter((d) => days?.includes(d)).map((d) => d[0].toUpperCase() + d.slice(1)).join(', ')
+// A centre rule may name one weekend programme (kept in the rule's note), e.g. "WCP Coding".
+const centreName = (r) => r.note || r.base
 const DAY_ORDER = Object.fromEntries(DAYS.map((d, i) => [d, i]))
 // A soft colour per coach, picked from the name so it stays the same between visits.
 const AVATARS = ['bg-sky-100 text-sky-700', 'bg-amber-100 text-amber-700', 'bg-emerald-100 text-emerald-700', 'bg-rose-100 text-rose-700', 'bg-violet-100 text-violet-700', 'bg-teal-100 text-teal-700']
@@ -32,7 +34,7 @@ export default function RulesTab() {
   const weekdaySchools = schools.filter((s) => s.active && WEEKDAYS.includes(s.class_day?.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
   const schoolName = Object.fromEntries(schools.map((s) => [s.id, s.name]))
   const fixed = rules.filter((r) => r.kind === 'fixed_coach')
-  const place = (r) => (r.base ? `${r.base} · ${dayList(r.days)}` : schoolName[r.school_id] ?? 'Unknown school')
+  const place = (r) => (r.base ? `${centreName(r)} · ${dayList(r.days)}` : schoolName[r.school_id] ?? 'Unknown school')
   const schoolById = Object.fromEntries(schools.map((s) => [s.id, s]))
   // One card per coach, with every place they're fixed to: centres first, then preschools in lesson-day order.
   const byCoach = Object.values(fixed.reduce((acc, r) => {
@@ -59,7 +61,7 @@ export default function RulesTab() {
       </Card>
 
       <Card title="Fixed coaches" Icon={School} count={fixed.length}>
-        <p className="mb-3 text-sm text-slate-500">A fixed coach always goes to that preschool on its lesson day, when they're working. Fixed at a centre: on weekdays they stay at WCP (never sent to a preschool); on weekends they join that centre's programme. Click a place to switch it off for now.</p>
+        <p className="mb-3 text-sm text-slate-500">A fixed coach always goes to that preschool on its lesson day, when they're working. Fixed at a centre: on weekdays they stay at WCP (never sent to a preschool); on weekends they join that centre's programme, or the one you pick. Click a place to switch it off for now.</p>
         <AddFixed coaches={coaches} schools={weekdaySchools} addRule={addRule} busy={busy} />
         {byCoach.length ? (
           <ul className="grid gap-3 lg:grid-cols-2">
@@ -123,7 +125,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {coach.rules.map((r) => (
               <li key={r.id} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                {r.base ? `${r.base} · ${dayList(r.days)}` : schoolById[r.school_id]?.name ?? 'Unknown school'}
+                {r.base ? `${centreName(r)} · ${dayList(r.days)}` : schoolById[r.school_id]?.name ?? 'Unknown school'}
               </li>
             ))}
           </ul>
@@ -144,7 +146,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
 function PlaceChip({ rule, school, coachName, updateRule, removeRule, busy }) {
   const [confirming, setConfirming] = useState(false)
   const centre = !!rule.base
-  const name = centre ? rule.base : school?.name ?? 'Unknown school'
+  const name = centre ? centreName(rule) : school?.name ?? 'Unknown school'
   const when = centre ? dayList(rule.days) : school?.class_day ? school.class_day[0].toUpperCase() + school.class_day.slice(1).toLowerCase() : ''
   const tone = !rule.active
     ? 'border-dashed border-slate-300 bg-slate-50 text-slate-400'
@@ -315,17 +317,25 @@ function StepButton({ label, onClick, disabled, children }) {
 
 // fixedCoachId: adding from a coach's own card, so the coach picker is skipped.
 function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
+  const { week } = useRoster()
   const [pickedCoach, setCoachId] = useState('')
   const coachId = fixedCoachId ?? pickedCoach
   const [where, setWhere] = useState('') // a school id, or 'WCP' / 'DV'
   const [days, setDays] = useState([])
+  const [pickedProgramme, setProgramme] = useState('')
   const centre = CENTRES.includes(where)
+  // only for weekend days: the programmes that centre runs on them in the open week
+  const programmes = centre && days.length && days.every(isWeekend)
+    ? [...new Set(week.days.filter((d) => days.includes(d.key)).flatMap((d) => d.blocks.filter((b) => b.kind === 'program' && b.base === where).map((b) => b.name)))]
+    : []
+  const programme = programmes.includes(pickedProgramme) ? pickedProgramme : ''
   const add = async () => {
-    const ok = await addRule(centre ? { kind: 'fixed_coach', coach_id: Number(coachId), base: where, days } : { kind: 'fixed_coach', coach_id: Number(coachId), school_id: Number(where) })
+    const ok = await addRule(centre ? { kind: 'fixed_coach', coach_id: Number(coachId), base: where, days, ...(programme && { note: programme }) } : { kind: 'fixed_coach', coach_id: Number(coachId), school_id: Number(where) })
     if (ok) {
       setCoachId('')
       setWhere('')
       setDays([])
+      setProgramme('')
       onDone?.()
     }
     return ok
@@ -354,6 +364,17 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
       ))}
     </span>
   )
+  const programmePicker = programmes.length > 0 && (
+    <select
+      aria-label="Weekend programme"
+      value={programme}
+      onChange={(e) => setProgramme(e.target.value)}
+      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 focus:border-indigo-400 focus:outline-none"
+    >
+      <option value="">Any {where} programme</option>
+      {programmes.map((p) => <option key={p}>{p}</option>)}
+    </select>
+  )
   const button = (
     <ActionButton
       action={add}
@@ -373,6 +394,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
         <div className="min-w-48 flex-1">{placeSelect}</div>
         {dayPicker}
+        {programmePicker}
         {button}
       </div>
     )
@@ -407,6 +429,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">On these days</span>
           {dayPicker}
+          {programmePicker}
         </div>
       )}
     </div>

@@ -629,6 +629,40 @@ console.log('move + diff: all checks passed')
   const at = R.placementOf(w.days[5], id('Kaezel'))
   assert.ok(at?.kind === 'program' && at.base === 'DV', `Kaezel in a DV programme on Saturday, got ${at?.name}`)
 
+  // with a programme named: the same weekend every week, whoever else is around
+  const spots = { sat: { 'WCP Robotics (Regular)': ['Kaezel', 'Nicole'], 'WCP Coding': ['Linette'], 'DV Robotics (Regular)': ['Ameer', 'Kathleen'] },
+    sun: { 'WCP Robotics (Regular)': ['Matin', 'Pei Qi'], 'WCP Coding': ['Reyes'], 'DV Robotics (Regular)': ['Yong Hao', 'Zeline'] } }
+  const named = Object.entries(spots).flatMap(([day, list]) => Object.entries(list).flatMap(([note, names]) => names.map((n) => ({ ...rule(n, note.split(' ')[0], [day]), note }))))
+  const team = ['Ameer', 'Kaezel', 'Kathleen', 'Linette', 'Matin', 'Nicole', 'Pei Qi', 'Reyes', 'Yong Hao', 'Zeline'].map((name, i) => ({ id: 700 + i, name, employment_type: 'intern', active: true, coach_level: 'beginner' }))
+  const teamId = (n) => team.find((c) => c.name === n).id
+  for (const r of named) r.coach_id = teamId(Object.values(spots[r.days[0]]).flat().find((n) => id(n) === r.coach_id))
+  const fresh = () => {
+    const wk = structuredClone(weeks[0])
+    const programmes = [...Object.keys(spots.sat), 'WCP Robotics (Dream)', 'DV Robotics (Dream)']
+    for (const d of wk.days) d.blocks = R.isWeekend(d.key) ? programmes.map((name) => ({ id: `${d.key}-${name}`, kind: 'program', name, base: name.split(' ')[0], slots: [{ time: '09:00 - 16:00' }], coaches: [] })) : []
+    wk.availability = Object.fromEntries(team.map((c) => [c.id, Array(7).fill('available')]))
+    return wk
+  }
+  w = fresh()
+  R.autoFill(w, team, {}, named)
+  for (const day of ['sat', 'sun']) for (const b of w.days.find((d) => d.key === day).blocks) {
+    assert.deepEqual(b.coaches.map((c) => team.find((t) => t.id === c.id).name).sort(), spots[day][b.name] ?? [], `${day} ${b.name}`)
+  }
+  assert.deepEqual(R.ruleWarnings(w, team, named), [])
+  // in the right centre but the wrong programme, or off that day: both are pointed out
+  R.moveCoach(w, 'sat', teamId('Linette'), 'sat-WCP Robotics (Regular)')
+  R.setAvailability(w, 'sun', teamId('Yong Hao'), 'off')
+  const said = R.ruleWarnings(w, team, named)
+  assert.equal(said.length, 2)
+  assert.match(said[0], /Linette is fixed at WCP Coding but is at WCP Robotics \(Regular\)/)
+  assert.match(said[1], /Yong Hao is fixed at DV Robotics \(Regular\) but is off/)
+  // a programme that isn't on that weekend: any programme at that centre, as without a name
+  w = fresh()
+  w.days[5].blocks = w.days[5].blocks.filter((b) => b.name !== 'WCP Coding')
+  R.autoFill(w, team, {}, named)
+  assert.equal(R.placementOf(w.days[5], teamId('Linette')).base, 'WCP')
+  assert.deepEqual(R.ruleWarnings(w, team, named), [])
+
   // a centre day is never picked as the intern's day off: Reyes fixed at WCP on Tuesday gets Wednesday off
   w = structuredClone(weeks[0])
   w.availability[id('Reyes')] = Array(7).fill('available')

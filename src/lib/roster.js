@@ -132,13 +132,17 @@ export function ruleSettings(rules = []) {
     ratio: num('students_per_coach', 3),
     max: num('max_coaches', 4),
     fixed: on.filter((r) => r.kind === 'fixed_coach' && r.base == null).map(({ coach_id, school_id }) => ({ coach_id, school_id })),
-    // fixed at a centre on picked days: weekdays they stay back at WCP, weekends they go to that centre's programme
-    centre: on.filter((r) => r.kind === 'fixed_coach' && r.base != null).map(({ coach_id, base, days }) => ({ coach_id, base, days: days ?? [] })),
+    // fixed at a centre on picked days: weekdays they stay back at WCP, weekends they go to that centre's programme.
+    // `note` may name one programme there ("WCP Coding"); without it any of the centre's programmes will do
+    centre: on.filter((r) => r.kind === 'fixed_coach' && r.base != null).map(({ coach_id, base, days, note }) => ({ coach_id, base, days: days ?? [], programme: note || null })),
   }
 }
 
 // The centre (WCP / DV) a coach is fixed at on this day, if any.
 export const centreFor = (centre, coachId, dayKey) => centre.find((r) => r.coach_id === coachId && r.days.includes(dayKey))?.base
+
+// The weekend programme a centre rule names, or undefined when it names none or that day doesn't have it.
+const namedProgramme = (rule, day) => rule?.programme && day.blocks.find((b) => b.kind === 'program' && b.base === rule.base && b.name === rule.programme)
 
 // Weekday lessons that break a rule: a fixed coach not at their school, or more coaches than the max.
 export function ruleWarnings(week, coaches, rules = []) {
@@ -159,13 +163,19 @@ export function ruleWarnings(week, coaches, rules = []) {
   }).concat(centreWarnings(week, coaches, rules))
 }
 
-// A coach fixed at a centre who is working that day but sent to a preschool (weekday) or not in that centre's programme (weekend).
+// A coach fixed at a centre who is working that day but sent to a preschool (weekday) or not in that centre's
+// programme (weekend). One fixed at a named programme is also pointed out when off that day.
 function centreWarnings(week, coaches, rules) {
   const { centre } = ruleSettings(rules)
-  return week.days.flatMap((d) => centre.flatMap(({ coach_id, base, days }) => {
+  return week.days.flatMap((d) => centre.flatMap((rule) => {
+    const { coach_id, base, days } = rule
     const coach = coaches.find((c) => c.id === coach_id)
-    if (!coach || !days.includes(d.key) || availability(week, coach_id, d.key) !== 'available') return []
+    if (!coach || !days.includes(d.key)) return []
+    const named = isWeekend(d.key) && namedProgramme(rule, d)
+    const off = availability(week, coach_id, d.key) !== 'available'
     const at = placementOf(d, coach_id)
+    if (named) return at === named ? [] : [`${d.label} ${d.date}: ${coach.name} is fixed at ${named.name} but is ${off ? 'off' : at ? `at ${at.name}` : 'not placed'}.`]
+    if (off) return []
     if (isWeekend(d.key) ? at?.kind === 'program' && at.base === base : !at || at.kind !== 'lesson') return []
     return [`${d.label} ${d.date}: ${coach.name} is fixed at ${base} but is ${at ? `at ${at.name}` : 'not placed'}.`]
   }))
@@ -433,14 +443,16 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
       return running.length ? running : programs
     }
     const emptiest = (list) => list.reduce((a, b) => (countedCoaches(b) < countedCoaches(a) ? b : a))
-    // 0. fixed at a centre today: weekdays they stay at WCP (never sent out); weekends they join that centre's
-    // emptiest running programme (an empty one if none is running), when the centre has one that day
+    // 0. fixed at a centre today: weekdays they stay at WCP (never sent out); weekends they join the programme
+    // the rule names, or else that centre's emptiest running one (an empty one if none is running), when the centre has one that day
     for (const id of free.filter((x) => centreFor(centre, x, day.key))) {
       if (!isWeekend(day.key)) {
         free.splice(free.indexOf(id), 1)
         continue
       }
-      const targets = open(day.blocks.filter((b) => b.kind === 'program' && b.base === centreFor(centre, id, day.key)))
+      const rule = centre.find((r) => r.coach_id === id && r.days.includes(day.key))
+      const named = namedProgramme(rule, day)
+      const targets = named ? [named] : open(day.blocks.filter((b) => b.kind === 'program' && b.base === rule.base))
       if (!targets.length) continue
       emptiest(targets).coaches.push({ id, role: 'coach' })
       free.splice(free.indexOf(id), 1)
