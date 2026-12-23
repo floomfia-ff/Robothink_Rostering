@@ -206,6 +206,11 @@ retries every 10 seconds after a failure. `api.js` compares against what it last
 what changed; an address that is half-typed (not blank, no 6-digit postal code) waits until it is valid.
 `POST /weeks/:id/publish` still exists on the server but nothing calls it.
 
+**Live updates (`src/lib/live.js`).** After every accepted request that isn't a `GET`, the site sends the event
+`changed` with an empty payload on the public Supabase Realtime channel `roster-changes`. Other open tabs then call
+`GET /` again, once their admin has nothing unsaved, is not dragging and has no pop-up open. The function knows
+nothing about this. Never put data in the message: anyone with the site's public key can listen.
+
 | Request | Body | Notes |
 |---|---|---|
 | `POST /rules` | `{ "kind": "fixed_coach", "coach_id": 11, "school_id": 5 }`, `{ "kind": "fixed_coach", "coach_id": 11, "base": "WCP", "days": ["mon", "sat"] }` or `{ "kind": "max_coaches", "value": 4 }` | `kind` is `fixed_coach`, `max_coaches` or `students_per_coach`; a fixed coach needs a known coach and either a school or a centre (`base` `WCP` / `DV` with at least one `days` key), and must not repeat an existing coach + school or coach + centre; `value` is a whole number 1–20. `201 { id }`. |
@@ -232,6 +237,7 @@ The UI shows the message in red next to the page title, keeps the admin's unsave
 | `401` | Missing or wrong code: "Roster code not accepted." Nothing is read or saved. |
 | `400` | Body is not a JSON object; nothing to update; employment type not `intern` / `part-timer`; MRT station not text; can lead not true / false; rule kind unknown; rule value not a whole number 1–20; unknown coach or school in a rule; that coach already fixed at that school; rule active not true / false; non-blank address without a 6-digit postal code; week id not a Monday; body week id differs from the address; week not 7 days Monday first; "Every day needs blocks, and every block needs coaches."; lesson `schoolId` not a whole number; unknown coach id; role not `lead` / `coach` / `shadow`; availability not 7 values of `available` / `off` / `unavailable`. |
 | `404` | "No such coach." / "No such school." / "No such base."; publishing a week that was never saved ("Save the week before publishing it."); any other path. |
+| `409` | `PUT /weeks/:id`: someone else saved that week since this page last read it. The page doesn't retry; it keeps the edit on screen and offers "Load latest". |
 | `500` | The function is missing a secret, or the database failed. The message says which. |
 | `502` | Travel times only: "OneMap didn't accept the login — check ONEMAP_EMAIL / ONEMAP_PASSWORD in Supabase." (nothing saved), or "OneMap is not responding: … Times worked out so far are kept." |
 
@@ -244,7 +250,7 @@ lesson blocks have `slots: []`, and saving still works.
 
 - **Travel times, later:** weekends and WCP / DV, measuring interns from WCP, schools by their nearest MRT, and
   matching over all schools for the lowest total travel (Auto-Generate is greedy, one school at a time).
-- **Notifications on publish, coach mobile view (Dev 4).**
+- **Coach mobile view (Dev 4).** Notifications are the "Send to coaches" button: a function of its own, `send-roster`.
 - **Logins:** none, by design. The roster code is compiled into the site's JavaScript, so anyone with the
   site's link can use the roster and edit MRT stations, employment types and addresses. Accepted because
   the link is shared only with the supervisor and developers; if it spreads, change `ROSTER_CODE` and rebuild.

@@ -54,6 +54,9 @@ export const Undo = ({ className = 'h-4 w-4' }) => (
 export const Download = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
 )
+export const Send = ({ className = 'h-4 w-4' }) => (
+  <svg {...base} className={className}><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>
+)
 export const CheckCircle = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
 )

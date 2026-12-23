@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
 import { downloadXlsx, sheetCells, sheetFor } from '../lib/export.js'
+import { jpegPdf } from '../lib/pdf.js'
+import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
 import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
-import { Alert, ArrowLeft, ArrowRight, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Sparkle, Trash, Undo } from './coachIcons.jsx'
+import { Alert, ArrowLeft, ArrowRight, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
 // Shared look for the header's pill controls
 const PILL = 'inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-700'
@@ -52,8 +54,8 @@ function PopMenu({ trigger, className, align = 'right-0', width = 'w-48', childr
   )
 }
 
-// The week as a PNG drawn from the same sheet as the Excel export, so the two always match.
-async function rosterPicture(week, coaches, everyone) {
+// The week as a picture drawn from the same sheet as the Excel export, so the two always match.
+async function rosterCanvas(week, coaches, everyone) {
   const ws = await sheetFor(week, coaches, everyone)
   const widths = ws.columns.map((c) => Math.round((c.width ?? 9) * 7))
   const table = document.createElement('table')
@@ -82,11 +84,22 @@ async function rosterPicture(week, coaches, everyone) {
     // browser caches it after the first use. Measured at 12 kB (4.7 kB gzipped)
     // off the main bundle - the audit's "~40%" was wrong; exceljs is the big one
     // and it was already split.
-    const { toBlob } = await import('html-to-image')
-    return await toBlob(table, { pixelRatio: 2, backgroundColor: '#ffffff' })
+    const { toCanvas } = await import('html-to-image')
+    return await toCanvas(table, { pixelRatio: 2, backgroundColor: '#ffffff' })
   } finally {
     holder.remove()
   }
+}
+
+const toImage = (canvas, type, quality) =>
+  new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser couldn't draw the roster."))), type, quality))
+
+const rosterPicture = async (...week) => toImage(await rosterCanvas(...week), 'image/png')
+
+async function rosterPdf(...week) {
+  const canvas = await rosterCanvas(...week)
+  const jpeg = await toImage(canvas, 'image/jpeg', 0.92)
+  return new Blob([jpegPdf(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height)], { type: 'application/pdf' })
 }
 
 // Coaches as name chips, interns then part-timers; the one being highlighted is amber.
@@ -181,7 +194,7 @@ export function ActionButton({ action, ask, label, working, done, failed = 'Fail
 }
 
 export default function HeaderControls() {
-  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, changes, clearChanges, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, rules, saving, planError, unmatchedSchools, highlight, setHighlight, canUndo, canRedo, undo, redo } =
+  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, changes, clearChanges, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, rules, saving, planError, unmatchedSchools, highlight, setHighlight, dirty, conflict, canUndo, canRedo, undo, redo } =
     useRoster()
 
   // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); typing boxes keep their own undo.
@@ -203,6 +216,30 @@ export default function HeaderControls() {
   // ClipboardItem takes the promise so the copy still counts as part of the click
   const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': rosterPicture(week, coaches, everyone) })])
   const confirm = useConfirm()
+  const [sendError, setSendError] = useState('')
+  const askSend = () => {
+    setSendError('')
+    return confirm({
+      title: `Send ${week.label} to the coaches?`,
+      icon: <Send className="h-5 w-5" />,
+      body: (
+        <>
+          <p>The roster goes to the Telegram group as a PDF. Pick update if you already sent this week, so coaches know to use the new one.</p>
+          {planError && <p className="mt-2 font-semibold text-red-700">The lesson plan couldn&rsquo;t be read, so lesson times and student numbers will be missing.</p>}
+        </>
+      ),
+      confirmLabel: 'Send roster',
+      altLabel: 'Send as update',
+    })
+  }
+  const send = async (answer) => {
+    try {
+      await sendRoster(await rosterPdf(week, coaches, everyone), week.label, answer === 'alt')
+    } catch (e) {
+      setSendError(e.message || "Couldn't send the roster.")
+      return false
+    }
+  }
   const askGenerate = () =>
     !hasCoaches(week)
       ? 'alt'
@@ -261,7 +298,14 @@ export default function HeaderControls() {
             <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-indigo-50 hover:text-indigo-700" />
             <ActionButton action={() => downloadXlsx(week, coaches, everyone)} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-indigo-50 hover:text-indigo-700" />
           </PopMenu>
+          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-10 rounded-full px-4 text-sm print:hidden" className="border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" />
         </div>
+        {sendError && (
+          <p role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">
+            <span className="min-w-0 break-words">Telegram: {sendError}</span>
+            <button type="button" onClick={() => setSendError('')} aria-label="Dismiss" className="shrink-0"><Close className="h-4 w-4" /></button>
+          </p>
+        )}
 
         <div className="relative mt-5 flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setWeekId(weeks[at - 1].id)} disabled={at <= 0} aria-label="Previous week" className={`${PILL} w-10 justify-center print:hidden`}>

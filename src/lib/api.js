@@ -1,5 +1,6 @@
 // Every screen talks to the roster function only through these functions.
 import { isValidAddress } from './roster.js'
+import { ping } from './live.js'
 import { accessToken } from './supabase.js'
 
 const URL = import.meta.env.VITE_ROSTER_API_URL
@@ -25,23 +26,43 @@ async function request(method, path, body, signal) {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || `${res.status} ${res.statusText}`)
+    throw Object.assign(new Error(err.error || `${res.status} ${res.statusText}`), { status: res.status })
   }
+  if (method !== 'GET') ping() // accepted: tell the other open tabs
   return res.status === 204 ? null : res.json()
 }
 
 export async function loadRoster() {
-  const roster = await request('GET', '/', undefined, AbortSignal.timeout(20000)) // never wait forever on "Loading roster…"
-  baseline = structuredClone(roster)
+  const roster = await fetchRoster()
+  adoptRoster(roster)
   return roster
 }
+
+// Reads everything again without touching the save baseline, so the caller can still throw it away.
+// `openId`: the week on screen. An older one comes as a stub, so it is loaded in full.
+export async function fetchRoster(openId) {
+  const roster = await request('GET', '/', undefined, AbortSignal.timeout(20000)) // never wait forever on "Loading roster…"
+  const i = roster.weeks.findIndex((w) => w.id === openId && w.archived)
+  if (i >= 0) roster.weeks[i] = await loadWeek(openId)
+  return roster
+}
+
+// From here on saves are compared with this version.
+export const adoptRoster = (roster) => {
+  baseline = structuredClone(roster)
+}
+
+// Is there anything in it the save baseline doesn't have yet?
+export const isNews = (roster) => JSON.stringify(roster) !== JSON.stringify(baseline)
 
 export const loadWeek = (id) => request('GET', `/weeks/${id}`)
 
 // An older week that came as a stub: loads it in full and swaps it into the save baseline, so it isn't re-saved unchanged.
 export async function openArchivedWeek(id) {
   const week = await loadWeek(id)
-  baseline.weeks = [...baseline.weeks.filter((w) => w.id !== id), structuredClone(week)]
+  const i = baseline.weeks.findIndex((w) => w.id === id)
+  if (i >= 0) baseline.weeks[i] = structuredClone(week)
+  else baseline.weeks.push(structuredClone(week))
   return week
 }
 
@@ -56,11 +77,50 @@ export async function restoreWeek(id) {
   return openArchivedWeek(id)
 }
 
+// Posts the week's PDF to the coaches' Telegram group. A function of its own, so the roster one never holds the bot token.
+export async function sendRoster(pdf, label, update) {
+  const body = new FormData()
+  body.append('file', pdf, 'roster.pdf')
+  body.append('label', label)
+  body.append('update', String(update))
+  const token = await accessToken()
+  const res = await fetch(URL.replace(/roster\/?$/, 'send-roster'), {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body,
+    signal: AbortSignal.timeout(60000),
+  }).catch(() => {
+    throw new Error('No answer from the sender. The roster may still have arrived, so check the group before sending again.')
+  })
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status} ${res.statusText}`)
+}
+
 // One batch of OneMap travel times: { done, remaining, total }.
 export const refreshTravelTimes = (limit = 40) => request('POST', '/travel-times/refresh', { limit })
 
+// Anything that reads or replaces the save baseline over several requests takes its turn here. Two overlapping saves
+// would send the same stamp twice, and the second would be refused as someone else's edit.
+let turn = Promise.resolve()
+export const alone = (fn) => {
+  const mine = turn.then(fn)
+  turn = mine.catch(() => {})
+  return mine
+}
+
+// Saves what changed, after any save still running. `wanted` is asked when its turn comes: false means the page has
+// moved on (a newer edit, or someone else's version was loaded), so nothing is sent and the answer is false.
+export const saveDraft = (roster, wanted = () => true) =>
+  alone(async () => {
+    if (!wanted()) return false
+    await sendChanges(roster)
+    return true
+  })
+
 // Stops at the first error; baseline moves forward per request so a retry resends only what failed.
-export async function saveDraft(roster) {
+// A week someone else saved first (409) doesn't stop the rest; it is reported at the end.
+async function sendChanges(roster) {
+  let refused = null
+  const patience = () => AbortSignal.timeout(60000) // an answer that never comes must not hold up every later save
   const patches = (list, old, fields, path) =>
     list.flatMap((item) => {
       const was = old.find((o) => o.id === item.id)
@@ -79,17 +139,22 @@ export async function saveDraft(roster) {
     // server would refuse it as someone else's edit.
     const next = i >= 0 ? { ...w, updatedAt: baseline.weeks[i].updatedAt } : w
     if (i >= 0 && JSON.stringify(baseline.weeks[i]) === JSON.stringify(next)) continue
-    const { updatedAt } = await request('PUT', `/weeks/${w.id}`, next)
+    const reply = await request('PUT', `/weeks/${w.id}`, next, patience()).catch((e) => {
+      if (e.status !== 409) throw e
+      refused = e
+    })
+    if (!reply) continue
     // The reply writes the time as "…083Z", the database as "…083+00:00" without trailing zeros, and the server
     // compares them as text. Keep the database's form, or this page's next save is refused.
-    const saved = structuredClone({ ...next, updatedAt: updatedAt.replace(/\.?0*Z$/, '+00:00') })
+    const saved = structuredClone({ ...next, updatedAt: reply.updatedAt.replace(/\.?0*Z$/, '+00:00') })
     if (i >= 0) baseline.weeks[i] = saved
     else baseline.weeks.push(saved)
   }
   for (const s of sends) {
-    await request('PATCH', s.path, s.patch)
+    await request('PATCH', s.path, s.patch, patience())
     Object.assign(s.was, s.patch)
   }
+  if (refused) throw refused
 }
 
 // Adding a coach or a preschool. Straight to the server, like the rules; the new row comes back and goes

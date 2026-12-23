@@ -1,10 +1,15 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import * as api from '../lib/api.js'
+import { listen } from '../lib/live.js'
 import * as R from '../lib/roster.js'
 import { currentMonday } from '../../supabase/functions/roster/logic.js'
 
 const RosterContext = createContext(null)
 export const useRoster = () => useContext(RosterContext)
+
+// The week to open when none is chosen: this week's, else the last one.
+const startWeek = (weeks) => (weeks.find((w) => w.id === currentMonday(new Date())) ?? weeks.at(-1)).id
 
 export function RosterProvider({ children }) {
   const [roster, setRoster] = useState(null) // { coaches, schools, bases, weeks, planError, unmatchedSchools }
@@ -15,6 +20,9 @@ export function RosterProvider({ children }) {
   const [busy, setBusy] = useState('') // 'Generating' | 'Creating' while a server call runs
   const [saving, setSaving] = useState('') // '' | 'saving' | 'saved' | an error message
   const [retry, setRetry] = useState(0)
+  const [conflict, setConflict] = useState(false) // the server refused a save: someone else saved that week first
+  const [reloading, setReloading] = useState(false) // "Load latest" is running
+  const [stale, setStale] = useState(false) // someone else saved something; read the roster again at a calm moment
   const [loadError, setLoadError] = useState('')
   const [swapTarget, setSwapTarget] = useState(null) // { dayKey, blockId, index? } — no index = add mode
   const [highlight, setHighlight] = useState('') // coach id picked in "Find coach"
@@ -30,7 +38,7 @@ export function RosterProvider({ children }) {
       .loadRoster()
       .then((r) => {
         setRoster(r)
-        setWeekId((r.weeks.find((w) => w.id === currentMonday(new Date())) ?? r.weeks.at(-1)).id)
+        setWeekId(startWeek(r.weeks))
       })
       .catch((e) => setLoadError(e.message || 'Unknown error'))
   }
@@ -54,16 +62,81 @@ export function RosterProvider({ children }) {
       const snapshot = roster
       setSaving('saving')
       try {
-        await api.saveDraft(snapshot)
+        // dropped when the roster changed while it waited its turn: a newer edit has its own save
+        if (!(await api.saveDraft(snapshot, () => latest.current === snapshot))) return
         if (latest.current === snapshot) setDirty(false)
         setSaving('saved')
+        setConflict(false)
       } catch (e) {
+        if (e.status === 409) {
+          // Trying again can't help; "Load latest" is the way out. If the roster changed since, a newer save is on
+          // its way and will get the same answer.
+          if (latest.current === snapshot) setConflict(true)
+          return
+        }
         setSaving(`Couldn't save: ${e.message || 'unknown error'}. Your changes are kept and will be retried.`)
         setTimeout(() => setRetry((n) => n + 1), 10000)
       }
     }, 1000)
     return () => clearTimeout(timer)
   }, [roster, dirty, retry])
+
+  // Live updates. A message, a connection that came back, or a tab shown again after a minute marks this page stale.
+  useEffect(() => {
+    let hiddenAt = 0
+    const seen = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt >= 60000) setStale(true)
+    }
+    document.addEventListener('visibilitychange', seen)
+    const stop = listen(() => setStale(true))
+    return () => {
+      document.removeEventListener('visibilitychange', seen)
+      stop()
+    }
+  }, [])
+
+  // Puts a freshly read roster on screen. Undo steps hold whole weeks, so an old one could wipe out someone's work.
+  const show = (fresh) => {
+    api.adoptRoster(fresh)
+    setRoster(fresh)
+    setHistory({ past: [], future: [] })
+    setChanges(null)
+    setSaving('')
+    setNoticeError(false)
+    if (fresh.weeks.some((w) => w.id === now.current.weekId)) return setNotice('Updated with the latest changes')
+    setWeekId(startWeek(fresh.weeks))
+    setNotice('That week was deleted, so this is the current one')
+  }
+
+  // While stale: refresh as soon as the admin is not in the middle of something. At most every 5 seconds, because
+  // each one also reads the lesson plan sheet, which Google limits per minute.
+  const lastRefresh = useRef(0)
+  const now = useRef({})
+  now.current = { roster, weekId, calm: Boolean(roster) && !dirty && !busy && !dragging }
+  useEffect(() => {
+    if (!stale) return
+    // not calm: a pop-up is open, or a field shows red (what's typed there isn't saved yet)
+    const calm = () => now.current.calm && !document.querySelector('[aria-modal="true"], [aria-invalid="true"]')
+    const timer = setInterval(async () => {
+      if (!calm() || Date.now() - lastRefresh.current < 5000) return
+      clearInterval(timer)
+      lastRefresh.current = Date.now()
+      setStale(false) // before reading: a message that arrives meanwhile counts again
+      const before = now.current
+      try {
+        const fresh = await api.fetchRoster(before.weekId)
+        // the lesson plan couldn't be read this time: keep the times and student counts on screen, try again later
+        if (fresh.planError && !before.roster.planError) throw new Error(fresh.planError)
+        // something was changed or opened meanwhile: this copy is too old to show, so read it again later
+        if (now.current.roster !== before.roster || now.current.weekId !== before.weekId || !calm()) setStale(true)
+        else if (api.isNews(fresh)) show(fresh)
+      } catch {
+        setTimeout(() => setStale(true), 10000)
+      }
+    }, 500)
+    return () => clearInterval(timer)
+  }, [stale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loadError) {
     return (
@@ -150,7 +223,23 @@ export function RosterProvider({ children }) {
   }
 
   const value = {
-    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving,
+    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving, conflict,
+    // After a refused save: takes the other person's version and drops what couldn't be saved. The page takes no
+    // input meanwhile, and no save runs until the new version is really on screen.
+    loadLatest: async () => {
+      setReloading(true)
+      await run('Loading', () =>
+        api.alone(async () => {
+          const fresh = await api.fetchRoster(weekId)
+          flushSync(() => {
+            show(fresh)
+            setDirty(false)
+            setConflict(false)
+          })
+        }),
+      )
+      setReloading(false)
+    },
     setWeekId: openWeek,
     swapTarget, setSwapTarget,
     openSwap: (dayKey, blockId, index) => setSwapTarget({ dayKey, blockId, index }),
@@ -344,7 +433,11 @@ export function RosterProvider({ children }) {
       }),
   }
 
-  return <RosterContext.Provider value={value}>{children}</RosterContext.Provider>
+  return (
+    <RosterContext.Provider value={value}>
+      <div inert={reloading}>{children}</div>
+    </RosterContext.Provider>
+  )
 }
 
 // Shown until the roster arrives; after 5 s it explains the wait (the server sleeps when nobody has used it for a while).

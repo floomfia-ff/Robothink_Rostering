@@ -35,3 +35,8 @@ project_id = "kfqaaehcjqzfqxhmtskg"
 # So: the gateway is not the gate. refuse() in index.ts is.
 [functions.roster]
 verify_jwt = false
+
+# Same reasons as above: send.js checks the caller with the auth server itself and
+# only lets admins through, and the browser's preflight must get past the gateway.
+[functions.send-roster]
+verify_jwt = false

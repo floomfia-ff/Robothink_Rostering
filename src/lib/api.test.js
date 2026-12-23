@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
-process.env.VITE_ROSTER_API_URL = 'http://fake.test'
-const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' })
+process.env.VITE_ROSTER_API_URL = 'http://fake.test/functions/v1/roster'
+// its own cache folder: sharing node_modules/.vite breaks a local site that is open while the tests run
+const vite = await createServer({ cacheDir: 'node_modules/.vite-test', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' })
 const api = await vite.ssrLoadModule('/src/lib/api.js')
 
 // Postgres hands a time back as +00:00 without trailing zeros; the function's reply to a save ends in Z
@@ -13,7 +14,8 @@ let stamp = asDb('2026-12-23T01:00:00.500Z')
 let stored = 1
 globalThis.fetch = async (url, { method, body }) => {
   assert.ok(String(url).startsWith('http://fake.test/'), 'never the real server')
-  if (method === 'GET') return Response.json({ coaches: [], schools: [], bases: [], weeks: [{ id: 'w', v: stored, updatedAt: stamp }] })
+  if (method === 'GET' && url.endsWith('/weeks/old')) return Response.json({ id: 'old', days: [], updatedAt: null })
+  if (method === 'GET') return Response.json({ coaches: [], schools: [], bases: [], weeks: [{ id: 'old', archived: true }, { id: 'w', v: stored, updatedAt: stamp }] })
   const week = JSON.parse(body)
   if (week.updatedAt !== stamp) return Response.json({ error: 'Someone else saved this week' }, { status: 409 })
   const updatedAt = times.shift()
@@ -23,7 +25,7 @@ globalThis.fetch = async (url, { method, body }) => {
 }
 
 const roster = await api.loadRoster()
-const edit = (weeks, v) => weeks.map((w) => ({ ...structuredClone(w), v }))
+const edit = (weeks, v) => weeks.map((w) => (w.archived ? w : { ...structuredClone(w), v }))
 const save = (weeks) => api.saveDraft({ ...roster, weeks })
 const first = edit(roster.weeks, 2)
 await save(first)
@@ -42,6 +44,140 @@ assert.equal(times.length, 0, 'nothing changed, nothing sent')
 stamp = asDb('2026-12-23T03:00:00.000Z') // another admin saved
 await assert.rejects(save(edit(second, 9)), /Someone else/, "someone else's save is still never overwritten")
 assert.equal(stored, 3)
+
+// reading the roster again (live updates) leaves the save baseline alone until it is adopted
+const fresh = await api.fetchRoster()
+assert.equal(api.isNews(fresh), true, 'the other save is news')
+await assert.rejects(save(edit(second, 9)), (e) => e.status === 409, 'only reading it changes nothing about saving')
+api.adoptRoster(fresh)
+assert.equal(api.isNews(await api.fetchRoster()), false)
+times.push('2026-12-23T03:00:01.250Z')
+await save(edit(fresh.weeks, 4))
+assert.equal(stored, 4, 'an edit on top of the fresh roster saves')
+assert.equal(api.isNews(await api.fetchRoster()), false, "this page's own save is not news")
+const old = (r) => r.weeks.find((w) => w.id === 'old')
+assert.equal(old(await api.fetchRoster()).archived, true)
+assert.deepEqual(old(await api.fetchRoster('old')), { id: 'old', days: [], updatedAt: null }, 'an open older week comes in full')
+
+// live messages
+const { supabase } = await vite.ssrLoadModule('/src/lib/supabase.js')
+const live = await vite.ssrLoadModule('/src/lib/live.js')
+live.ping() // nobody listening yet: nothing happens
+const channels = []
+let reply = async () => 'ok'
+supabase.channel = (name) => {
+  const ch = { name, state: 'joining', sent: [] }
+  ch.on = (_type, { event }, fn) => ((ch.event = event), (ch.hear = fn), ch)
+  ch.subscribe = (fn) => ((ch.status = (s) => ((ch.state = s === 'SUBSCRIBED' ? 'joined' : 'errored'), fn(s))), ch)
+  ch.send = (m) => (ch.sent.push(m), reply())
+  channels.push(ch)
+  return ch
+}
+let heard = 0
+const stop = live.listen(() => heard++)
+const [ch] = channels
+live.ping()
+assert.equal(ch.sent.length, 0, 'not connected yet: nothing sent')
+ch.status('SUBSCRIBED')
+assert.equal(heard, 0)
+ch.hear({})
+assert.equal(heard, 1)
+ch.status('CHANNEL_ERROR')
+ch.status('SUBSCRIBED')
+assert.equal(heard, 2, 'back after a drop: something may have been missed')
+stop()
+ch.hear({})
+assert.equal(heard, 2, 'stopped')
+live.listen(() => heard++)
+assert.equal(channels.length, 1, 'one connection, however often the page mounts')
+
+times.push('2026-12-23T03:00:02.000Z', '2026-12-23T03:00:03.000Z')
+await save(edit(fresh.weeks, 5))
+assert.deepEqual(ch.sent, [{ type: 'broadcast', event: 'changed', payload: {} }], 'a save tells the others, and says nothing else')
+await api.fetchRoster()
+stamp = asDb('2026-12-23T04:00:00.000Z')
+await assert.rejects(save(edit(fresh.weeks, 6)))
+assert.equal(ch.sent.length, 1, 'reading and refused saves send nothing')
+api.adoptRoster(await api.fetchRoster())
+reply = () => Promise.reject(new Error('offline'))
+await save(edit(fresh.weeks, 7))
+assert.equal(stored, 7, 'a message that fails never fails the save')
+await new Promise((r) => setTimeout(r, 20)) // an unhandled rejection would stop this script
+
+// two weeks, a slower server, and saves that overlap
+{
+  let n = 0
+  const now = () => `2026-12-23T05:00:00.${++n + 100}Z`
+  const row = (id, v) => ({ id, v, updatedAt: asDb(now()) })
+  let db, log
+  const start = async () => {
+    db = { old: { id: 'old', days: [], updatedAt: null }, a: row('a', 0), b: row('b', 0) }
+    log = []
+    return api.loadRoster()
+  }
+  reply = async () => 'ok'
+  globalThis.fetch = async (url, { method, body }) => {
+    const id = url.split('/').at(-1)
+    await new Promise((r) => setTimeout(r, 15))
+    if (method === 'PATCH') return log.push('coach'), Response.json({})
+    if (method === 'GET') return Response.json(id ? db[id] : { coaches: [{ id: 1, active: true }], schools: [], bases: [], weeks: [{ id: 'old', archived: true }, db.a, db.b] })
+    const week = JSON.parse(body)
+    if (week.updatedAt !== db[id].updatedAt) return log.push(`${id} refused`), Response.json({ error: 'Someone else saved this week' }, { status: 409 })
+    const updatedAt = now()
+    db[id] = { ...week, updatedAt: asDb(updatedAt) }
+    log.push(`${id}=${week.v}`)
+    await new Promise((r) => setTimeout(r, 15))
+    return Response.json({ updatedAt })
+  }
+  const set = (r, vs) => ({ ...r, weeks: r.weeks.map((w) => (w.id in vs ? { ...w, v: vs[w.id] } : w)) })
+
+  let r = await start()
+  await Promise.all([api.saveDraft(set(r, { a: 1 })), api.saveDraft(set(r, { a: 2 }))])
+  assert.deepEqual(log, ['a=1', 'a=2'], 'a save waits for the one before it, so one admin never clashes with themselves')
+
+  r = await start()
+  db.b = row('b', 'theirs')
+  const mine = set(r, { a: 1, b: 'mine' })
+  let wanted = true
+  const first = api.saveDraft(mine).catch((e) => e.status)
+  const latest = api.alone(async () => {
+    api.adoptRoster(await api.fetchRoster())
+    wanted = false
+  })
+  const late = api.saveDraft(mine, () => wanted)
+  assert.equal(await first, 409)
+  await latest
+  assert.equal(await late, false, 'a save still waiting when "Load latest" lands is dropped')
+  assert.equal(db.b.v, 'theirs', "and can't overwrite the other admin")
+
+  r = await start()
+  db.a = row('a', 'theirs')
+  const both = set(r, { a: 'mine', b: 'mine' })
+  both.coaches = [{ id: 1, active: false }]
+  await assert.rejects(api.saveDraft(both), (e) => e.status === 409)
+  assert.deepEqual(log, ['a refused', 'b=mine', 'coach'], 'one refused week does not hold back the rest')
+
+  await start()
+  await api.openArchivedWeek('old')
+  assert.equal(api.isNews(await api.fetchRoster('old')), false, 'opening an older week is not news')
+}
+
+// sending the roster to Telegram goes to its own function, next to the roster one
+{
+  let asked
+  globalThis.fetch = async (url, { method, body }) => {
+    asked = { url: String(url), method, body }
+    return Response.json({ sent: true })
+  }
+  await api.sendRoster(new Blob(['%PDF-']), '21-Dec to 27-Dec', true)
+  assert.equal(asked.url, 'http://fake.test/functions/v1/send-roster')
+  assert.equal(asked.method, 'POST')
+  assert.deepEqual([asked.body.get('label'), asked.body.get('update'), asked.body.get('file').size], ['21-Dec to 27-Dec', 'true', 5])
+  globalThis.fetch = async () => Response.json({ error: 'One step left' }, { status: 503 })
+  await assert.rejects(api.sendRoster(new Blob([]), 'x', false), { message: 'One step left' })
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+  await assert.rejects(api.sendRoster(new Blob([]), 'x', false), /check the group/, 'it may have been sent before the line dropped')
+}
 
 await vite.close()
 console.log('saving: all checks passed')

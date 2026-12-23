@@ -52,7 +52,8 @@ weekends. This site is where the admin builds that weekly roster:
 5. **Check the warnings pill.** It lists things like an intern without the right days off, a Lead who isn't a
    Lead Coach, a fixed coach who couldn't be placed, or a school over the max. Warnings never block you.
 6. **Share it.** **Export → Copy Picture** puts an image on the clipboard (paste it straight into WhatsApp);
-   **Export → Export to Excel** downloads the sheet.
+   **Export → Export to Excel** downloads the sheet. **Send to coaches** posts it as a PDF to the Telegram group
+   (set up once, see [send-roster](supabase/functions/send-roster/README.md)).
 
 Made a mistake? **Clear coaches** empties the week (days off stay; **Undo** brings the coaches back). **Delete Week**
 hides a week and **Restore a deleted week…** brings it back. Both ask first, in the site's own confirm window.
@@ -107,6 +108,8 @@ Browser (this site)  ──▶  Supabase Edge Function "roster"  ──▶  Supa
                                        │
                                        ├──▶  Google Sheets   (lesson plan: kids and builds per slot)
                                        └──▶  OneMap          (public-transport travel times)
+
+Browser  ◀──  "something changed" (Supabase Realtime, no data in it)  ──▶  every other open tab, which reads the roster again
 ```
 
 | Folder | What's in it |
@@ -116,6 +119,7 @@ Browser (this site)  ──▶  Supabase Edge Function "roster"  ──▶  Supa
 | `src/components/SearchPick.jsx` | The type-to-search picker used on the Rules tab |
 | `src/lib/roster.js` | The roster rules and Auto-Generate (plain functions, tested with `npm test`) |
 | `src/lib/api.js` | Every call the page makes to the backend |
+| `src/lib/live.js` | Live updates: tells other open tabs that something was saved, and hears when they save |
 | `supabase/functions/roster/` | The Edge Function. Deploy steps and secrets are in its [README](supabase/functions/roster/README.md). Deploy **all** its files (`index.ts`, `logic.js`, `plan.js`, `recent.js`) together |
 | `supabase/functions/roster/plan.js` | Reads the lesson plan sheet. Kept identical to the feedback site's `supabase/functions/_shared/lessonPlan.js`: copy a parser fix to both |
 | `supabase/functions/roster/recent.js` | Which weeks the first load builds in full (the last 8 and all future weeks) |

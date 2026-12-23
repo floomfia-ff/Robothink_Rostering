@@ -31,6 +31,7 @@ export function ConfirmProvider({ children }) {
       {ask && (
         <ConfirmDialog
           title={ask.title}
+          icon={ask.icon}
           confirmLabel={ask.confirmLabel}
           onConfirm={() => settle(true)}
           altLabel={ask.altLabel}

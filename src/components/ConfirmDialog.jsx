@@ -6,7 +6,8 @@ const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-
 
 // "Are you sure?" in the site's own style, instead of the browser's grey pop-up. Escape, Cancel or the backdrop
 // close it; focus starts on Cancel so Enter never removes anything by accident. `altLabel` adds a second, milder answer.
-export default function ConfirmDialog({ title, children, confirmLabel = 'Remove', onConfirm, altLabel, onAlt, onClose }) {
+// With an `icon` it is blue instead of red: a question, not a warning.
+export default function ConfirmDialog({ title, children, confirmLabel = 'Remove', onConfirm, altLabel, onAlt, onClose, icon }) {
   const cancel = useRef(null)
   const box = useRef(null)
   const opener = useRef(document.activeElement)
@@ -31,8 +32,8 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
         className="rt-pop w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
       >
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-600">
-            <Trash className="h-5 w-5" />
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${icon ? 'bg-indigo-50 text-indigo-600' : 'bg-red-50 text-red-600'}`}>
+            {icon ?? <Trash className="h-5 w-5" />}
           </span>
           <div className="min-w-0">
             <h2 id="confirm-title" className="text-base font-bold text-slate-900">{title}</h2>
@@ -59,7 +60,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
               onConfirm()
               onClose()
             }}
-            className={`${BTN} bg-red-600 text-white hover:bg-red-700`}
+            className={`${BTN} text-white ${icon ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-red-600 hover:bg-red-700'}`}
           >
             {confirmLabel}
           </button>
