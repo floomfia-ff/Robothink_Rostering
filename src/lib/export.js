@@ -111,10 +111,11 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
   put(r, 1, 'Coaches Available', { bold: true })
   totals.forEach((t, i) => put(r, count(i), t.available, { bold: true }))
 
-  // Availability: name + 1 when working, OFF dark grey, X black.
-  for (const c of coaches) {
+  // Availability, interns first: name + 1 when working, OFF dark grey, X black.
+  const isIntern = (c) => c.employment_type === 'intern'
+  for (const c of [...coaches.filter(isIntern), ...coaches.filter((c) => !isIntern(c))]) {
     r++
-    const shade = c.employment_type === 'intern' ? LIGHT : undefined
+    const shade = isIntern(c) ? LIGHT : undefined
     put(r, 1, c.name, { bg: shade })
     week.days.forEach((d, i) => {
       const { status } = coachDay(week, d.key, c)
