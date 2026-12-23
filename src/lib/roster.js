@@ -144,11 +144,11 @@ export const centreFor = (centre, coachId, dayKey) => centre.find((r) => r.coach
 // The weekend programme a centre rule names, or undefined when it names none or that day doesn't have it.
 const namedProgramme = (rule, day) => rule?.programme && day.blocks.find((b) => b.kind === 'program' && b.base === rule.base && b.name === rule.programme)
 
-// Weekday lessons that break a rule: a fixed coach not at their school, or more coaches than the max.
+// Lessons that break a rule: a fixed coach not at their school, or more coaches than the max.
 export function ruleWarnings(week, coaches, rules = []) {
   const { max, fixed } = ruleSettings(rules)
   const byId = Object.fromEntries(coaches.map((c) => [c.id, c]))
-  return week.days.filter((d) => !isWeekend(d.key)).flatMap((d) => {
+  return week.days.flatMap((d) => {
     const lessons = d.blocks.filter((b) => requiredCoaches(b) > 0)
     const over = lessons.filter((b) => countedCoaches(b) > max)
       .map((b) => `${d.label} ${d.date}: ${b.name} has ${countedCoaches(b)} coaches, more than the max of ${max}.`)
@@ -156,7 +156,7 @@ export function ruleWarnings(week, coaches, rules = []) {
       const coach = byId[coach_id]
       const b = lessons.find((x) => x.schoolId === school_id)
       if (!coach || !b || b.coaches.some((c) => c.id === coach_id)) return []
-      const at = availability(week, coach_id, d.key) === 'available' ? `is at ${placementOf(d, coach_id)?.name ?? 'WCP'}` : 'is off'
+      const at = availability(week, coach_id, d.key) === 'available' ? `is ${placementOf(d, coach_id) || !isWeekend(d.key) ? `at ${placementOf(d, coach_id)?.name ?? 'WCP'}` : 'not placed'}` : 'is off'
       return [`${d.label} ${d.date}: ${coach.name} is fixed at ${b.name} but ${at}.`]
     })
     return [...misplaced, ...over]
@@ -409,7 +409,9 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
       const both = ['sat', 'sun'].every((k) => availability(week, c.id, k) === 'available')
       if (!both || placementOf(sat, c.id) || placementOf(sun, c.id)) continue
       if (before && ['sat', 'sun'].every((k) => placementOf(getDay(before, k), c.id))) continue // was in on both: stays on both
-      const fixedDay = ['sat', 'sun'].filter((k) => centreFor(centre, c.id, k)) // fixed at a centre on one of them: that one
+      // fixed at a centre, or at a preschool with an extra class, on one of them: that one
+      const fixedDay = ['sat', 'sun'].filter((k) => centreFor(centre, c.id, k)
+        || fixed.some((r) => r.coach_id === c.id && getDay(week, k).blocks.some((b) => b.schoolId === r.school_id && requiredCoaches(b) > 0)))
       const day = fixedDay.length === 1 ? fixedDay[0] : count.sat <= count.sun ? 'sat' : 'sun'
       weekendDay[c.id] = day
       count[day]++
@@ -486,7 +488,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     for (const id of [...free]) {
       const mine = fixed.filter((r) => r.coach_id === id)
       const today = mine.map((r) => day.blocks.find((b) => b.kind === 'lesson' && b.schoolId === r.school_id)).filter(Boolean)
-      if (today.length && today.every((b) => requiredCoaches(b) === 0)) free.splice(free.indexOf(id), 1)
+      if (!isWeekend(day.key) && today.length && today.every((b) => requiredCoaches(b) === 0)) free.splice(free.indexOf(id), 1)
     }
     // 1. fixed coaches go to their school (first by school name wins), unless it is already full
     const named = (r) => lessons.find((b) => b.schoolId === r.school_id)?.name ?? ''

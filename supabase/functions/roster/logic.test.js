@@ -72,6 +72,36 @@ assert.equal(tp.slots.reduce((n, s) => n + s.students, 0), 3)
 assert.equal(merged.status, 'published')
 assert.ok(!JSON.stringify(saved.data.days.flatMap((d) => d.blocks).filter((b) => b.kind === 'lesson')).includes('students'), 'lesson counts are never stored')
 
+// an extra or moved class: the school also shows on that date, whatever its class day
+const off = (date) => L.matchSchools(dbSchools, [{ ...plan[0], students: [child('Secret Child A', '1600 - 1700', 'L1-2A', {
+  upcoming: [{ week: 1, date: '2026-11-05', build: 'L1-2A', count: 1 }, { week: 2, date, build: 'L1-2B', count: 1 }] })] }])
+const at = (week, key, id = 5) => week.days.find((d) => d.key === key).blocks.filter((b) => b.kind === 'lesson' && b.schoolId === id)
+const week1 = { id: '2026-11-02', coaches, schools: dbSchools, planError: null, saved: null, previous: null }
+const extra = L.buildWeek({ ...week1, plan: off('2026-11-03') })
+assert.deepEqual(at(extra, 'tue')[0].slots, [{ time: '16:00 - 17:00', students: 1, builds: [{ build: 'L1-2B', students: 1 }] }])
+assert.equal(at(extra, 'thu').length, 1, 'the usual class is still there')
+assert.deepEqual(['mon', 'wed', 'fri', 'sat', 'sun'].flatMap((k) => at(extra, k)), [], 'and nowhere else')
+assert.equal(L.validateWeek(extra, new Set([1, 2])), null)
+// a preschool added from the roster has its day in small letters
+assert.equal(at(L.buildWeek({ ...week1, plan: null, schools: dbSchools.map((s) => ({ ...s, class_day: s.class_day?.toLowerCase() })) }), 'thu').length, 1)
+// its coaches are kept while the sheet can't be read, and after the class is taken off it
+at(extra, 'tue')[0].coaches = [{ id: 1, role: 'lead' }]
+const extraSaved = { id: '2026-11-02', status: 'draft', changed_since_publish: false, data: L.toStored(extra) }
+for (const p of [null, m]) assert.deepEqual(at(L.buildWeek({ ...week1, plan: p, saved: extraSaved }), 'tue')[0].coaches, [{ id: 1, role: 'lead' }])
+extraSaved.data.days[1].blocks[0].coaches = []
+assert.deepEqual(at(L.buildWeek({ ...week1, plan: m, saved: extraSaved }), 'tue'), [], 'no class and no coaches: gone')
+extraSaved.data.days[1].blocks[0].coaches = [{ id: 99, role: 'lead' }]
+assert.deepEqual(at(L.buildWeek({ ...week1, plan: m, saved: extraSaved }), 'tue'), [], 'its only coach was deleted: gone')
+// on a weekend it sits above the programmes, survives a save, and isn't copied into the next week
+const sat = L.buildWeek({ ...week1, plan: off('2026-11-07') })
+assert.deepEqual(sat.days[5].blocks.map((b) => b.name), ['MBR Toa Payoh (Thu)', ...wk.days[5].blocks.map((b) => b.name)])
+at(sat, 'sat')[0].coaches = [{ id: 2, role: 'lead' }]
+const satSaved = { id: '2026-11-02', status: 'draft', changed_since_publish: false, data: L.toStored(sat) }
+const satAgain = L.buildWeek({ ...week1, plan: off('2026-11-07'), saved: satSaved })
+assert.deepEqual(satAgain.days, sat.days)
+assert.equal(satAgain.availability['2'][5], 'available')
+assert.deepEqual(L.buildWeek({ ...week1, id: '2026-11-09', plan: m, previous: satSaved }).days[5].blocks.map((b) => b.name), wk.days[5].blocks.map((b) => b.name))
+
 // sheet failure: slots empty, not a holiday
 const failed = L.buildWeek({ id: '2026-11-02', coaches, schools: dbSchools, plan: null, planError: 'boom', saved: null, previous: null })
 assert.deepEqual(failed.days[3].blocks.find((b) => b.schoolId === 5).slots, [])

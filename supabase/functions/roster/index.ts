@@ -440,6 +440,7 @@ async function handle(req: Request) {
       const problem = coaches ? validateNewCoach(fields, taken) : validateNewSchool(fields, taken)
       if (problem) return fail(problem, 400)
       const columns = coaches ? 'id,name,active,mrt_station,employment_type,can_lead,coach_level' : 'id,name,brand,class_day,active,address,station'
+      if (fields.class_day) fields.class_day = String(fields.class_day).toUpperCase() // as the feedback site stores it
       return json(ok(await db.from(table).insert({ ...fields, active: true }).select(columns).single()), 201)
     }
 

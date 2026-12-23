@@ -85,27 +85,32 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
     const savedDay = saved?.data.days.find((d) => d.key === day.key)
     if (i >= 5) {
       const prev = previous?.data.days.find((d) => d.key === day.key)
-      day.blocks = savedDay ? savedDay.blocks.map((b) => ({ ...b, coaches: keep(b.coaches) }))
-        : prev ? prev.blocks.map((b) => ({ ...b, id: b.id.replace(previous.id, id), coaches: [] }))
+      // a preschool's extra class can fall on a weekend; like any lesson it is rebuilt below, not copied
+      const programmes = (d) => d.blocks.filter((b) => b.kind !== 'lesson')
+      day.blocks = savedDay ? programmes(savedDay).map((b) => ({ ...b, coaches: keep(b.coaches) }))
+        : prev ? programmes(prev).map((b) => ({ ...b, id: b.id.replace(previous.id, id), coaches: [] }))
         : [...WEEKEND_PROGRAMS.map(([name, base]) => ({ id: `${id}-${day.key}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
           kind: 'program', name, base, slots: [{ time: '09:00 - 16:00' }], coaches: [] })),
           { id: `${id}-${day.key}-others`, kind: 'other', name: 'OTHERS', slots: [], coaches: [] }]
-      return
     }
-    for (const s of schools.filter((x) => x.class_day === day.key.toUpperCase())) {
+    const lessons = []
+    for (const s of schools) {
       const old = savedDay?.blocks.find((b) => b.kind === 'lesson' && b.schoolId === s.id)
       // an inactive school stays only on a published week that already had it
       if (!s.active && !(saved?.status === 'published' && old)) continue
       const p = plan?.byId.get(s.id)
       const slots = p ? lessonSlots(p, date) : []
-      const block = { id: `${id}-${day.key}-school-${s.id}`, kind: 'lesson', schoolId: s.id, name: s.name, slots,
-        coaches: keep(old?.coaches || []) }
+      const kept = keep(old?.coaches || [])
+      // Off its class day a school shows when the sheet has a class (extra or moved) that date. One with coaches
+      // stays even if the sheet can't be read just now, or the next save would drop them.
+      if (s.class_day?.toUpperCase() !== day.key.toUpperCase() && !slots.length && !kept.length && !(old?.noLesson && !p)) continue
+      const block = { id: `${id}-${day.key}-school-${s.id}`, kind: 'lesson', schoolId: s.id, name: s.name, slots, coaches: kept }
       if (old?.noLesson) block.noLesson = true
       else if (p && !slots.length && !block.coaches.length) Object.assign(block, { noLesson: true, holiday: true }) // holiday: from the sheet, never stored; saved coaches mean the admin overrode it
       if (!s.active) block.inactive = true
-      day.blocks.push(block)
+      lessons.push(block)
     }
-    day.blocks.sort((a, b) => a.name.localeCompare(b.name))
+    day.blocks = [...lessons.sort((a, b) => a.name.localeCompare(b.name)), ...day.blocks]
   })
   // Part-timers are X on every day they aren't placed: admins pick them in by hand, so nothing else carries over.
   for (const c of coaches) {

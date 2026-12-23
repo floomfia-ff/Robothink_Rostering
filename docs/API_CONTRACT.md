@@ -49,7 +49,7 @@ If you need a different shape, tell the UI owner and update this file in the sam
 ```
 
 `address` is editable and must end in a 6-digit postal code, or be blank to clear it (stored as empty, returned as `null`). Everything else is read-only here.
-`class_day` (`MON`–`FRI`) decides which weekday the school's lesson appears on.
+`class_day` (`MON`–`FRI`) decides which weekday the school's lesson appears on. On any other day, weekends included, the school also appears when the lesson plan sheet has a class for it on that date (an extra or moved class), or while its saved block there still has coaches.
 
 ### Base (weekend location)
 
@@ -151,7 +151,7 @@ are never saved. Children's names never leave the server: the sheet is reduced t
 }
 ```
 
-A lesson stores only `schoolId`, `noLesson` and `coaches`. Weekend programme and OTHERS blocks are stored whole.
+A lesson stores only `schoolId`, `noLesson` and `coaches`. Weekend programme and OTHERS blocks are stored whole. A preschool lesson on a weekend is stored like any other lesson.
 
 **Not stored, worked out by the UI:** weekday WCP (available interns not at a venue), weekend WCP / DV rows
 (all coaches in that base's programmes), totals, and status colours.

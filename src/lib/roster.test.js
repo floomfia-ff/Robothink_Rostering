@@ -349,6 +349,33 @@ for (const cid of freeMon(w).slice(0, 5)) R.addCoach(w, 'mon', second.id, cid)
 R.autoFill(w, coaches, {}, [])
 assert.ok(R.countedCoaches(second) >= 5, 'hand placements over the max are kept')
 assert.match(R.ruleWarnings(w, coaches, []).join(' '), new RegExp(`${second.name} has \\d+ coaches, more than the max of 4\\.`))
+// a preschool's extra class on a Saturday follows the same rules, except that nobody waits at WCP
+w = fresh()
+const extraSat = { ...structuredClone(w.days[0].blocks[1]), id: 'extra-sat', coaches: [] }
+w.days[5].blocks.unshift(extraSat)
+kids(extraSat, 6)
+R.setAvailability(w, 'sat', fixedId, 'available')
+assert.match(R.ruleWarnings(w, coaches, [fixedRule]).join(' '), new RegExp(`SAT .*is fixed at ${extraSat.name} but is at ${R.placementOf(w.days[5], fixedId).name.replace(/[()]/g, '.')}\\.`))
+for (const b of w.days[5].blocks) b.coaches = b.coaches.filter((c) => c.id !== fixedId)
+assert.match(R.ruleWarnings(w, coaches, [fixedRule]).join(' '), new RegExp(`SAT .*is fixed at ${extraSat.name} but is not placed\\.`))
+extraSat.noLesson = true
+R.autoFill(w, coaches, {}, [fixedRule])
+assert.ok(R.placementOf(w.days[5], fixedId), 'with No Lesson on, the fixed coach still gets a weekend programme')
+// a part-timer free on both days goes to the one with their preschool's extra class
+for (const k of ['sat', 'sun']) {
+  w = fresh()
+  const block = { ...structuredClone(w.days[0].blocks[1]), id: `extra-${k}`, coaches: [] }
+  R.clearCoaches(w)
+  for (const c of coaches) for (const d of ['sat', 'sun']) R.setAvailability(w, d, c.id, 'available')
+  w.days[k === 'sat' ? 5 : 6].blocks.unshift(block)
+  kids(block, 6)
+  for (const c of coaches.filter((x) => x.employment_type === 'part-timer').slice(0, 2)) {
+    const run = structuredClone(w)
+    const rule = { ...fixedRule, coach_id: c.id }
+    R.autoFill(run, coaches, {}, [rule])
+    assert.ok(R.placementOf(run.days[k === 'sat' ? 5 : 6], c.id)?.id === block.id, `${c.name} is at the ${k} class`)
+  }
+}
 // one coach fixed at two schools on one day: first school by name wins, the other warns
 w = fresh()
 ;[first, second] = w.days[0].blocks
