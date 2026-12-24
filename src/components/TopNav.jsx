@@ -40,7 +40,7 @@ export default function TopNav({ tab, setTab }) {
 
   return (
     <header className="rt-header border-b border-slate-200 max-md:static! print:hidden">
-      <div className="mx-auto flex max-w-[1700px] flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-4 max-md:pt-2 md:grid md:grid-cols-[1fr_auto_1fr]">
+      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-4 max-md:pt-2 md:grid md:grid-cols-[1fr_auto_1fr]">
         <div className="flex w-max cursor-default items-center gap-2.5 select-none">
           <img src="/robothink-logo.png" alt="RoboThink" className="h-8 w-auto shrink-0 sm:h-9" />
           <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-black sm:text-base">Roster Admin</span>
