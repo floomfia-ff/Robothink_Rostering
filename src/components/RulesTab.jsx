@@ -83,12 +83,12 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
   const [confirming, setConfirming] = useState(false)
   const on = coach.rules.filter((r) => r.active).length
   return (
-    <li className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-3">
+    <li className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-center gap-3 max-md:flex-wrap">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold ${avatarFor(coach.name)}`} aria-hidden="true">
           {coach.name.charAt(0).toUpperCase()}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-md:basis-1/2">
           <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <span className="truncate">{coach.name}</span>
             {EMPLOYMENT[coach.type] && (
@@ -104,7 +104,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
           type="button"
           onClick={() => setAdding((v) => !v)}
           aria-expanded={adding}
-          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition-colors hover:bg-blue-50"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 max-md:h-11 ring-1 ring-blue-200 transition-colors hover:bg-blue-50"
         >
           <Plus className="h-3.5 w-3.5" /> Add place
         </button>
@@ -114,7 +114,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
           disabled={!!busy}
           aria-label={`Remove ${coach.name} from fixed coaches`}
           title="Remove this coach from fixed coaches"
-          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 ring-1 ring-slate-200 transition-colors hover:bg-red-50 hover:text-red-600 hover:ring-red-200 disabled:opacity-50"
+          className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 max-md:h-11 max-md:w-11 ring-1 ring-slate-200 transition-colors hover:bg-red-50 hover:text-red-600 hover:ring-red-200 disabled:opacity-50"
         >
           <Trash className="h-4 w-4" />
         </button>
@@ -160,7 +160,7 @@ function PlaceChip({ rule, school, coachName, updateRule, removeRule, busy }) {
         aria-label={`${coachName} at ${name}${when ? `, ${when}` : ''}: ${rule.active ? 'on' : 'off'}`}
         onClick={() => updateRule(rule.id, { active: !rule.active })}
         disabled={!!busy}
-        className="inline-flex items-center gap-2 rounded-l-full py-1.5 pl-3 pr-1 disabled:cursor-wait"
+        className="inline-flex items-center gap-2 rounded-l-full py-1.5 pl-3 pr-1 max-md:min-h-11 disabled:cursor-wait"
       >
         <span className={`h-2 w-2 rounded-full ${rule.active ? (centre ? 'bg-violet-500' : 'bg-sky-500') : 'bg-slate-300'}`} aria-hidden="true" />
         <span className={`font-semibold ${rule.active ? '' : 'line-through'}`}>{name}</span>
@@ -171,7 +171,7 @@ function PlaceChip({ rule, school, coachName, updateRule, removeRule, busy }) {
         aria-label={`Remove ${coachName} at ${name}`}
         onClick={() => setConfirming(true)}
         disabled={!!busy}
-        className="mr-1 grid h-6 w-6 place-items-center rounded-full opacity-60 transition hover:bg-red-100 hover:text-red-600 hover:opacity-100"
+        className="mr-1 grid h-6 w-6 place-items-center rounded-full opacity-60 max-md:h-10 max-md:w-10 transition hover:bg-red-100 hover:text-red-600 hover:opacity-100"
       >
         <Close className="h-3.5 w-3.5" />
       </button>
@@ -308,7 +308,7 @@ function StepButton({ label, onClick, disabled, children }) {
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid h-7 w-7 place-items-center rounded-md text-base font-bold leading-none text-slate-500 transition-colors hover:bg-white hover:text-blue-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
+      className="grid h-7 w-7 place-items-center rounded-md text-base max-md:h-11 max-md:w-11 font-bold leading-none text-slate-500 transition-colors hover:bg-white hover:text-blue-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
     >
       {children}
     </button>
@@ -357,7 +357,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
           type="button"
           aria-pressed={days.includes(d)}
           onClick={() => toggle(d)}
-          className={`h-9 w-11 rounded-lg text-xs font-semibold uppercase ring-1 transition-colors ${days.includes(d) ? 'bg-blue-600 text-white ring-blue-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50'}`}
+          className={`h-9 w-11 rounded-lg text-xs max-md:h-11 font-semibold uppercase ring-1 transition-colors ${days.includes(d) ? 'bg-blue-600 text-white ring-blue-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50'}`}
         >
           {d}
         </button>

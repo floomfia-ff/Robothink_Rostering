@@ -5,21 +5,27 @@ import AvailabilityPanel from './AvailabilityPanel.jsx'
 import CoachProfiles from './CoachProfiles.jsx'
 import CoachSwapModal from './CoachSwapModal.jsx'
 import HeaderControls from './HeaderControls.jsx'
+import PhoneRoster from './PhoneRoster.jsx'
 import RulesTab from './RulesTab.jsx'
-import TopNav from './TopNav.jsx'
+import TopNav, { PhoneNav } from './TopNav.jsx'
 import VenueProfiles from './VenueProfiles.jsx'
 import WeeklyGrid from './WeeklyGrid.jsx'
+import { usePhone } from '../lib/phone.js'
 
 export default function RosterDashboard() {
   const [tab, setTab] = useState('roster')
+  const phone = usePhone()
+  const Nav = phone ? PhoneNav : TopNav
   return (
     <RosterProvider>
       <ConfirmProvider>
       <div className="min-h-screen bg-slate-100">
-        <TopNav tab={tab} setTab={setTab} />
+        <Nav tab={tab} setTab={setTab} />
 
-        <main key={tab} className="rt-page mx-auto max-w-[1700px] space-y-4 p-4 print:p-0">
-          {tab === 'roster' ? (
+        <main key={tab} className={`rt-page mx-auto max-w-[1700px] print:p-0 ${phone ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]' : ''} ${phone && tab === 'roster' ? '' : 'space-y-4 px-4 pt-4 md:pb-4'}`}>
+          {phone && tab === 'roster' ? (
+            <PhoneRoster />
+          ) : tab === 'roster' ? (
             <>
               <HeaderControls />
               {/* one scroll area so the grid and availability columns stay aligned */}

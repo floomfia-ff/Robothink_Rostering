@@ -167,7 +167,11 @@ export async function sheetFor(week, coaches, everyone) {
 export async function downloadXlsx(week, coaches, everyone) {
   const { workbook } = await sheetFor(week, coaches, everyone)
   const blob = new Blob([await workbook.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  saveFile(blob, `roster-${week.id}.xlsx`)
+}
+
+export function saveFile(blob, name) {
   const url = URL.createObjectURL(blob)
-  Object.assign(document.createElement('a'), { href: url, download: `roster-${week.id}.xlsx` }).click()
-  URL.revokeObjectURL(url)
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000) // a phone may ask before it saves, and still needs the file then
 }

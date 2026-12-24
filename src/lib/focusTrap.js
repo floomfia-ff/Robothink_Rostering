@@ -20,7 +20,8 @@ export function trapTab(event, container) {
     event.preventDefault()
     return first.focus()
   }
-  if (event.shiftKey && document.activeElement === first) {
+  // the dialog's own box holds the focus when it has just opened
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === container)) {
     event.preventDefault()
     last.focus()
   } else if (!event.shiftKey && document.activeElement === last) {

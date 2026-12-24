@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Trash } from './coachIcons.jsx'
 import { trapTab } from '../lib/focusTrap.js'
 
-const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+const BTN = 'rounded-lg px-4 py-2 text-sm max-md:min-h-12 max-md:text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
 
 // "Are you sure?" in the site's own style, instead of the browser's grey pop-up. Escape, Cancel or the backdrop
 // close it; focus starts on Cancel so Enter never removes anything by accident. `altLabel` adds a second, milder answer.
@@ -40,7 +40,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
             <div className="mt-1 text-sm text-slate-600">{children}</div>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2 max-md:flex-col-reverse">
           <button ref={cancel} type="button" onClick={onClose} className={`${BTN} text-slate-600 hover:bg-slate-100`}>Cancel</button>
           {altLabel && (
             <button

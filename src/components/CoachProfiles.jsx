@@ -121,12 +121,12 @@ export default function CoachProfiles() {
                           <Pencil className="h-3.5 w-3.5" />
                         </span>
                       </button>
-                      <div className="px-3 pb-3">
+                      <div className="px-3 pb-3 max-md:px-2">
                         <select
                           value={c.employment_type}
                           onChange={(e) => updateCoach(c.id, { employment_type: e.target.value })}
                           aria-label={`Employment type for ${c.name}`}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 max-md:h-11 max-md:px-1 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
                         >
                           <option value="intern">Intern</option>
                           <option value="part-timer">Part-timer</option>
@@ -136,7 +136,7 @@ export default function CoachProfiles() {
                           value={coachLevel(c)}
                           onChange={(e) => updateCoach(c.id, { coach_level: e.target.value, can_lead: e.target.value === 'advanced' })}
                           aria-label={`Coach level for ${c.name}`}
-                          className={`mt-2 w-full rounded-lg border px-2 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${LEVEL_STYLE[coachLevel(c)]}`}
+                          className={`mt-2 w-full rounded-lg border px-2 py-1 text-xs font-semibold max-md:h-11 max-md:px-0.5 max-md:tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${LEVEL_STYLE[coachLevel(c)]}`}
                         >
                           <option value="beginner">Beginner</option>
                           <option value="intermediate">Intermediate</option>

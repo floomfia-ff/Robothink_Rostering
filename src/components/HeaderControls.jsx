@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { downloadXlsx, sheetCells, sheetFor } from '../lib/export.js'
+import { downloadXlsx, saveFile, sheetCells, sheetFor } from '../lib/export.js'
 import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
@@ -147,7 +147,7 @@ function CoachPicker({ coaches, highlight, pick }) {
 }
 
 // Pick any day; the week it falls in is added (or opened, if it's already there). Starts on the week after the last one.
-function NewWeekPanel({ weeks, createWeek, busy, close }) {
+export function NewWeekPanel({ weeks, createWeek, busy, close }) {
   const [day, setDay] = useState(() => addDays(weeks.at(-1).id, 7))
   const id = day ? mondayOf(day) : null
   const exists = weeks.some((w) => w.id === id)
@@ -201,25 +201,9 @@ export function ActionButton({ action, ask, label, working, done, failed = 'Fail
   )
 }
 
-export default function HeaderControls() {
-  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, changes, clearChanges, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, rules, saving, planError, unmatchedSchools, highlight, setHighlight, dirty, conflict, canUndo, canRedo, undo, redo } =
-    useRoster()
-
-  // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); typing boxes keep their own undo.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
-      const k = e.key.toLowerCase()
-      if (k === 'z' && !e.shiftKey) undo()
-      else if (k === 'y' || (k === 'z' && e.shiftKey)) redo()
-      else return
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  const [showWarnings, setShowWarnings] = useState(false)
+// What the week's buttons do and ask first. Shared by the header below and the phone view.
+export function useWeekActions() {
+  const { week, coaches, coachById, rules, planError } = useRoster()
   const everyone = Object.values(coachById)
   // ClipboardItem takes the promise so the copy still counts as part of the click
   const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': rosterPicture(week, coaches, everyone) })])
@@ -292,16 +276,96 @@ export default function HeaderControls() {
   )
   const alerts = [...badTimes, ...quota]
 
-  const at = weeks.findIndex((w) => w.id === weekId)
+  return {
+    copyPicture, send, sendError, clearSendError: () => setSendError(''), askSend, askGenerate, askClear, askCopy, askDelete, alerts,
+    savePicture: async () => saveFile(await rosterPicture(week, coaches, everyone), `roster-${week.id}.png`),
+    exportExcel: () => downloadXlsx(week, coaches, everyone),
+  }
+}
 
+// What the lesson plan sheet couldn't tell us.
+export function PlanProblems() {
+  const { planError, unmatchedSchools } = useRoster()
   return (
-    <header className="space-y-3">
+    <>
       {planError && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-1.5 text-sm text-red-800 print:hidden">Lesson plan unavailable: {planError}</p>
       )}
       {unmatchedSchools.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-sm text-amber-900 print:hidden">Not found on the lesson plan: {unmatchedSchools.join(', ')}</p>
       )}
+    </>
+  )
+}
+
+// After Auto-Generate: what it changed.
+export function ChangesSummary() {
+  const { changes, clearChanges, coachById } = useRoster()
+  if (!changes) return null
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm text-slate-700 print:hidden">
+      <span className="h-3 w-3 rounded-full ring-2 ring-emerald-400 ring-offset-1" aria-hidden="true" />
+      <span>
+        {changes.added.length + changes.newLeads.length + changes.removed.length === 0 ? (
+          'Auto-Generate found nothing to change.'
+        ) : (
+          <>
+            Auto-Generate added <b>{changes.added.length}</b> coach{changes.added.length === 1 ? '' : 'es'}
+            {changes.newLeads.length > 0 && (
+              <>
+                {' '}and set <b>{changes.newLeads.length}</b> Lead{changes.newLeads.length === 1 ? '' : 's'}
+              </>
+            )}
+            {' '}(green ring)
+            {changes.removed.length > 0 &&
+              `. Took off ${changes.removed.length} who were unavailable or double-booked: ${[
+                ...new Set(changes.removed.map((k) => coachById[k.split(':').at(-1)]?.name ?? '?')),
+              ].join(', ')}`}
+            .
+          </>
+        )}
+      </span>
+      <button type="button" onClick={clearChanges} className="ml-auto text-xs font-semibold text-slate-500 hover:text-slate-800">
+        Clear highlights
+      </button>
+    </div>
+  )
+}
+
+// Where a coach is on each day of the week, on one line.
+export const coachWeek = (week, coach) =>
+  week.days
+    .map((d) => {
+      const s = coachDay(week, d.key, coach)
+      return `${d.label} ${s.where ?? { off: 'OFF', unavailable: 'X', free: 'not placed' }[s.status]}`
+    })
+    .join(' \u00b7 ')
+
+export default function HeaderControls() {
+  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, saving, highlight, setHighlight, dirty, conflict, canUndo, canRedo, undo, redo } =
+    useRoster()
+
+  // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); typing boxes keep their own undo.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) undo()
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) redo()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const [showWarnings, setShowWarnings] = useState(false)
+  const { copyPicture, exportExcel, send, sendError, clearSendError, askSend, askGenerate, askClear, askCopy, askDelete, alerts } = useWeekActions()
+  const at = weeks.findIndex((w) => w.id === weekId)
+
+  return (
+    <header className="space-y-3">
+      <PlanProblems />
       <div className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 print:border-0 print:p-0 print:shadow-none">
         <div className="relative flex flex-wrap items-center gap-2.5">
           <h1 className="mr-auto flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900">
@@ -313,14 +377,14 @@ export default function HeaderControls() {
           <SaveStatus />
           <PopMenu trigger={<><Download /> Export</>} className={KEY}>
             <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
-            <ActionButton action={() => downloadXlsx(week, coaches, everyone)} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
+            <ActionButton action={exportExcel} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
           </PopMenu>
           <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-9 rounded-lg px-3 text-xs print:hidden" className="rt-key text-slate-700" />
         </div>
         {sendError && (
           <p role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">
             <span className="min-w-0 break-words">Telegram: {sendError}</span>
-            <button type="button" onClick={() => setSendError('')} aria-label="Dismiss" className="shrink-0"><Close className="h-4 w-4" /></button>
+            <button type="button" onClick={clearSendError} aria-label="Dismiss" className="shrink-0"><Close className="h-4 w-4" /></button>
           </p>
         )}
 
@@ -440,44 +504,12 @@ export default function HeaderControls() {
         {highlight && coachById[highlight] && (
           <p className="relative mt-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
             <b>{coachById[highlight].name}:</b>{' '}
-            {week.days
-              .map((d) => {
-                const s = coachDay(week, d.key, coachById[highlight])
-                return `${d.label} ${s.where ?? { off: 'OFF', unavailable: 'X', free: 'not placed' }[s.status]}`
-              })
-              .join(' · ')}
+            {coachWeek(week, coachById[highlight])}
           </p>
         )}
       </div>
 
-      {changes && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm text-slate-700 print:hidden">
-          <span className="h-3 w-3 rounded-full ring-2 ring-emerald-400 ring-offset-1" aria-hidden="true" />
-          <span>
-            {changes.added.length + changes.newLeads.length + changes.removed.length === 0 ? (
-              'Auto-Generate found nothing to change.'
-            ) : (
-              <>
-                Auto-Generate added <b>{changes.added.length}</b> coach{changes.added.length === 1 ? '' : 'es'}
-                {changes.newLeads.length > 0 && (
-                  <>
-                    {' '}and set <b>{changes.newLeads.length}</b> Lead{changes.newLeads.length === 1 ? '' : 's'}
-                  </>
-                )}
-                {' '}(green ring)
-                {changes.removed.length > 0 &&
-                  `. Took off ${changes.removed.length} who were unavailable or double-booked: ${[
-                    ...new Set(changes.removed.map((k) => coachById[k.split(':').at(-1)]?.name ?? '?')),
-                  ].join(', ')}`}
-                .
-              </>
-            )}
-          </span>
-          <button type="button" onClick={clearChanges} className="ml-auto text-xs font-semibold text-slate-500 hover:text-slate-800">
-            Clear highlights
-          </button>
-        </div>
-      )}
+      <ChangesSummary />
 
       {showWarnings && alerts.length > 0 && (
         <ul id="roster-warnings" className="list-disc space-y-0.5 rounded-xl border border-amber-200 bg-amber-50 py-2.5 pr-4 pl-9 text-sm text-amber-900 print:hidden">

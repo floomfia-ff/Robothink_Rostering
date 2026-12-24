@@ -56,7 +56,7 @@ export default function WeeklyGrid() {
 }
 
 // Add a programme to a weekend day. Suggests programme names already used on the roster.
-function AddVenue({ day }) {
+export function AddVenue({ day, onAdded }) {
   const { weeks, addBlock } = useRoster()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -76,20 +76,21 @@ function AddVenue({ day }) {
     e.preventDefault()
     if (!name.trim() || taken) return
     addBlock(day.key, name, base)
+    onAdded?.(name.trim())
     close()
   }
 
   if (!open) {
     return (
-      <div className="border-t border-l border-slate-200 bg-slate-50 px-2 py-1 print:hidden">
-        <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-slate-400 hover:text-blue-600">
+      <div className="border-t border-l border-slate-200 bg-slate-50 px-2 py-1 max-md:border-0 max-md:bg-transparent max-md:p-0 print:hidden">
+        <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-slate-400 hover:text-blue-600 max-md:h-12 max-md:w-full max-md:rounded-xl max-md:border-2 max-md:border-dashed max-md:border-slate-300 max-md:text-[15px] max-md:font-semibold max-md:text-slate-600">
           + Add programme
         </button>
       </div>
     )
   }
   return (
-    <form onSubmit={submit} className="space-y-1 border-t border-l border-slate-200 bg-blue-50 p-2 print:hidden">
+    <form onSubmit={submit} className="space-y-1 border-t border-l border-slate-200 bg-blue-50 p-2 max-md:space-y-2 max-md:rounded-xl max-md:border max-md:p-3 print:hidden">
       <input
         autoFocus
         list={listId}
@@ -102,7 +103,7 @@ function AddVenue({ day }) {
         placeholder="Programme name"
         aria-label={`New programme on ${day.label}`}
         aria-invalid={taken}
-        className={`w-full rounded-md border px-2 py-1 text-xs focus:outline-none ${taken ? 'border-red-400 bg-red-50' : 'border-slate-200 focus:border-blue-600'}`}
+        className={`w-full rounded-md border px-2 py-1 text-xs focus:outline-none max-md:h-11 max-md:px-3 ${taken ? 'border-red-400 bg-red-50' : 'border-slate-200 focus:border-blue-600'}`}
       />
       <datalist id={listId}>
         {suggestions.map((s) => (
@@ -110,15 +111,15 @@ function AddVenue({ day }) {
         ))}
       </datalist>
       {taken && <p className="text-[11px] text-red-600">Already on {day.label}</p>}
-      <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base" className="w-full rounded-md border border-slate-200 bg-white px-1 py-1 text-xs">
+      <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base" className="w-full rounded-md border border-slate-200 bg-white px-1 py-1 text-xs max-md:h-11 max-md:px-2">
         <option value="WCP">WCP base</option>
         <option value="DV">DV base</option>
       </select>
       <div className="flex gap-1">
-        <button type="submit" disabled={!name.trim() || taken} className="rt-raised cursor-pointer rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={!name.trim() || taken} className="rt-raised cursor-pointer rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40 max-md:h-11 max-md:px-5 max-md:text-[15px]">
           Add
         </button>
-        <button type="button" onClick={close} className="cursor-pointer rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white">
+        <button type="button" onClick={close} className="cursor-pointer rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white max-md:h-11 max-md:px-4 max-md:text-[15px]">
           Cancel
         </button>
       </div>

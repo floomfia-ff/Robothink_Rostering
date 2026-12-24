@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { coachDay, needsLead } from '../lib/roster.js'
+import { coachChoices, needsLead } from '../lib/roster.js'
 import { trapTab } from '../lib/focusTrap.js'
 import CoachChip from './CoachChip.jsx'
 
@@ -23,6 +23,9 @@ export default function CoachSwapModal() {
     // only re-run when a new target opens, so focus doesn't jump on every edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [swapTarget])
+  // Turning a tablet to the phone view closes this window for good, instead of bringing it back on the next turn.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => closeSwap, [])
 
   if (!swapTarget) return null
   const { dayKey, blockId, index } = swapTarget
@@ -31,15 +34,8 @@ export default function CoachSwapModal() {
   const current = index === undefined ? null : block?.coaches[index]
   if (!block || (index !== undefined && !current)) return null // target vanished (e.g. week switched)
 
-  const inBlock = new Set(block.coaches.map((c) => c.id))
-  // Weekday lessons: within each group, nearest first by travel time; unknown times last.
   const lesson = block.kind === 'lesson'
-  const minutes = (id) => (lesson ? travelTimes[id]?.[block.schoolId] : undefined)
-  const far = (id) => minutes(id) ?? Infinity
-  const candidates = coaches
-    .filter((c) => !inBlock.has(c.id))
-    .map((c) => ({ coach: c, day: coachDay(week, dayKey, c) }))
-    .sort((a, b) => rank(a.day) - rank(b.day) || (far(a.coach.id) === far(b.coach.id) ? 0 : far(a.coach.id) - far(b.coach.id)))
+  const candidates = coachChoices(week, dayKey, block, coaches, travelTimes)
 
   const pick = (id) => {
     if (current) assignCoach(dayKey, blockId, index, id)
@@ -110,7 +106,7 @@ export default function CoachSwapModal() {
         <div className="overflow-y-auto px-5 py-3">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{current ? 'Replace with' : 'Choose coach'}</h3>
           <ul className="space-y-1">
-            {candidates.map(({ coach, day: s }) => {
+            {candidates.map(({ coach, day: s, minutes }) => {
               const blocked = s.status === 'off' || s.status === 'unavailable'
               const note = blocked
                 ? s.status === 'off' ? 'Requested off' : 'Unavailable'
@@ -129,7 +125,7 @@ export default function CoachSwapModal() {
                       {coach.name} <span className="text-xs font-normal text-slate-400">{coach.employment_type}</span>
                       {lesson && (
                         <span className="block text-xs font-normal text-slate-500">
-                          {coach.mrt_station || 'No MRT'} · {minutes(coach.id) == null ? '—' : `${minutes(coach.id)} min`}
+                          {coach.mrt_station || 'No MRT'} · {minutes == null ? '—' : `${minutes} min`}
                         </span>
                       )}
                     </span>
@@ -144,6 +140,3 @@ export default function CoachSwapModal() {
     </div>
   )
 }
-
-// Free / at WCP first, then coaches at other venues, then OFF / X.
-const rank = (s) => (s.status === 'free' || s.where === 'WCP' ? 0 : s.status === 'assigned' ? 1 : 2)

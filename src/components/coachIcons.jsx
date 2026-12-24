@@ -81,6 +81,9 @@ export const ClipboardCheck = ({ className = 'h-4 w-4' }) => (
 export const Message = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>
 )
+export const More = ({ className = 'h-5 w-5' }) => (
+  <svg {...base} strokeWidth={3.4} className={className}><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+)
 export const Rules = ({ className = 'h-5 w-5' }) => (
   <svg {...base} className={className}><path d="M4 6h10M4 12h6M4 18h10" /><circle cx="17" cy="6" r="2" /><circle cx="13" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg>
 )

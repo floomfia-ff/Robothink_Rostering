@@ -71,11 +71,14 @@
    position: fixed windows inside it, so they open partway down a long page. A fill keeps <main> a stacking
    context, which puts those same windows underneath the sticky header. */
 .rt-page { animation: rt-fade .3s ease-out; }
+@keyframes rt-sheet { from { transform: translateY(100%); } }
+
 .rt-fade { animation: rt-fade .18s ease-out both; }
+.rt-sheet { animation: rt-sheet .28s cubic-bezier(.2, .8, .2, 1); }
 .rt-pop { animation: rt-pop .18s cubic-bezier(.2, .8, .2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
+  .rt-page, .rt-fade, .rt-pop, .rt-flip, .rt-sheet { animation: none; }
   .rt-key, .rt-raised, .rt-tab, .rt-tab-pill { transition: none; }
   .rt-key, .rt-raised { translate: none !important; }
   .rt-tab:hover, .rt-tab:active { transform: none; }
@@ -98,4 +101,13 @@ img, svg { cursor: default; }
 input, textarea, select, [contenteditable] {
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* The page may use the whole screen (viewport-fit=cover), so the bottom bar can sit against the edge. Sideways, that
+   would put it under the camera notch. */
+body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+
+/* An iPhone zooms the page in when a field's text is smaller than this, and doesn't zoom back out. */
+@media (width < 48rem) {
+  input, select, textarea { font-size: 16px; }
 }

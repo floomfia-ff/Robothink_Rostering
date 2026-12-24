@@ -3,7 +3,7 @@ import { Calendar, ClipboardCheck, MapPin, Message, Rules, Users } from './coach
 
 // The site's top bar, in the style of the feedback site's admin dashboard. One sticky frosted row: the logo and
 // name on the left, the section tabs in the middle with a blue pill that slides to the current one, and the
-// links to the other two sites on the right. On a phone the tabs drop to a row of their own.
+// links to the other two sites on the right. A phone gets PhoneNav instead.
 const TABS = [
   ['roster', 'Weekly Roster', Calendar],
   ['profiles', 'Coach Profiles', Users],
@@ -12,10 +12,45 @@ const TABS = [
 ]
 // Feedback lands on the coach form, which is the thing you go there to fill in. That page's own header has an
 // Admin link if the dashboard is what you wanted.
-const SITES = [
+export const SITES = [
   ['Attendance', 'https://robothink-attendance.vercel.app/admin', ClipboardCheck],
   ['Feedback', 'https://robothink-student-feedback.vercel.app', Message],
 ]
+
+// On a phone: the sections along the bottom, where a thumb reaches. The roster brings its own top bar (week, days, Send),
+// so the logo row is for the other pages.
+const SHORT = { roster: 'Roster', profiles: 'Coaches', venues: 'Venues', rules: 'Rules' }
+export function PhoneNav({ tab, setTab }) {
+  const go = (key) => {
+    setTab(key)
+    window.scrollTo(0, 0)
+  }
+  return (
+    <>
+      {tab !== 'roster' && (
+        <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2">
+          <div className="flex items-center gap-2.5">
+            <img src="/robothink-logo.png" alt="RoboThink" className="h-6.5 w-auto shrink-0" />
+            <span className="text-base font-extrabold tracking-tight whitespace-nowrap text-black">Roster Admin</span>
+          </div>
+          <div className="flex gap-2">
+            {SITES.map(([label, url, Icon]) => (
+              <a key={url} href={url} aria-label={label} title={label} className="rt-key grid h-11 w-11 place-items-center rounded-lg text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600"><Icon className="h-4.5 w-4.5" /></a>
+            ))}
+          </div>
+        </header>
+      )}
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] print:hidden">
+        {TABS.map(([key, , Icon]) => (
+          <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)} className={`flex h-13 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 ${tab === key ? 'text-blue-600' : 'text-slate-500'}`}>
+            <Icon className="h-5.5 w-5.5" />
+            {SHORT[key]}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
 
 export default function TopNav({ tab, setTab }) {
   const nav = useRef(null)
@@ -39,14 +74,14 @@ export default function TopNav({ tab, setTab }) {
   }, [tab])
 
   return (
-    <header className="rt-header border-b border-slate-200 max-md:static! print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-4 max-md:pt-2 md:grid md:grid-cols-[1fr_auto_1fr]">
+    <header className="rt-header border-b border-slate-200 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-4 md:grid md:grid-cols-[1fr_auto_1fr]">
         <div className="flex w-max cursor-default items-center gap-2.5 select-none">
           <img src="/robothink-logo.png" alt="RoboThink" className="h-8 w-auto shrink-0 sm:h-9" />
           <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-black sm:text-base">Roster Admin</span>
         </div>
 
-        <nav ref={nav} aria-label="Sections" className="relative flex justify-center gap-1 py-1.5 max-md:order-last max-md:w-full">
+        <nav ref={nav} aria-label="Sections" className="relative flex justify-center gap-1 py-1.5">
           {pill && <span aria-hidden="true" className="rt-tab-pill" style={{ left: pill.left, width: pill.width, transition: pill.slide ? undefined : 'none' }} />}
           {TABS.map(([key, label, Icon]) => (
             <button

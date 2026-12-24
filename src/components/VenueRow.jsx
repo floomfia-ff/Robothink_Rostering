@@ -37,17 +37,29 @@ export default function VenueRow({ band }) {
   )
 }
 
+// Switching a lesson off (or on), and taking a programme off the day. Both take the coaches off, so they ask first when
+// there are any. They answer whether it was done.
+export function useBlockActions(day, block) {
+  const { coachById, removeBlock, setNoLesson } = useRoster()
+  const confirm = useConfirm()
+  const freeing = async (title, confirmLabel, action) => {
+    const names = block.coaches.map((c) => coachById[c.id]?.name ?? 'Unknown coach').join(', ')
+    if (names && !(await confirm({ title, body: `This takes off ${names}. Undo brings them back.`, confirmLabel }))) return false
+    action()
+    return true
+  }
+  return {
+    toggleLesson: () => freeing(`No lesson at ${block.name} on ${day.label}?`, 'No lesson', () => setNoLesson(day.key, block.id, !block.noLesson)),
+    remove: () => freeing(`Remove ${block.name} from ${day.label}?`, 'Remove', () => removeBlock(day.key, block.id)),
+  }
+}
+
 function VenueCell({ day, block }) {
-  const { coachById, openSwap, removeBlock, setNoLesson } = useRoster()
+  const { coachById, openSwap } = useRoster()
   const status = blockStatus(block)
   const isLesson = block.kind === 'lesson'
   const drop = useCoachDrop(day.key, block.id)
-  const confirm = useConfirm()
-  // Both header buttons take the coaches off, so they ask first when there are any.
-  const freeing = async (title, confirmLabel, action) => {
-    const names = block.coaches.map((c) => coachById[c.id]?.name ?? 'Unknown coach').join(', ')
-    if (!names || (await confirm({ title, body: `This takes off ${names}. Undo brings them back.`, confirmLabel }))) action()
-  }
+  const { toggleLesson, remove } = useBlockActions(day, block)
   const target = !block.noLesson && drop.valid
 
   return (
@@ -65,7 +77,7 @@ function VenueCell({ day, block }) {
           {isLesson && (
             <button
               type="button"
-              onClick={() => freeing(`No lesson at ${block.name} on ${day.label}?`, 'No lesson', () => setNoLesson(day.key, block.id, !block.noLesson))}
+              onClick={toggleLesson}
               title={block.noLesson ? 'Lesson is back on' : 'Mark No Lesson (frees the coaches)'}
               className="rounded bg-white/70 px-1 text-[10px] font-semibold text-slate-600 hover:bg-white hover:text-red-600 pointer-coarse:px-2 pointer-coarse:py-2"
             >
@@ -75,7 +87,7 @@ function VenueCell({ day, block }) {
           {!isLesson && (
           <button
             type="button"
-            onClick={() => freeing(`Remove ${block.name} from ${day.label}?`, 'Remove', () => removeBlock(day.key, block.id))}
+            onClick={remove}
             aria-label={`Remove ${block.name} from ${day.label}`}
             title="Remove from this day"
             className="rounded bg-white/70 px-1 text-xs text-slate-500 hover:bg-white hover:text-red-600 pointer-coarse:px-3 pointer-coarse:py-2"

@@ -103,6 +103,17 @@ export function coachDay(week, dayKey, coach) {
   return { status: 'free' }
 }
 
+// Everyone who could join `block` that day: free or at WCP first, then coaches at other venues, then OFF / X. For a
+// lesson, the nearest first within each; `minutes` is the travel time, missing when unknown.
+export function coachChoices(week, dayKey, block, coaches, travelTimes = {}) {
+  const order = (s) => (s.status === 'free' || s.where === 'WCP' ? 0 : s.status === 'assigned' ? 1 : 2)
+  const far = (c) => c.minutes ?? Infinity
+  return coaches
+    .filter((c) => !block.coaches.some((x) => x.id === c.id))
+    .map((coach) => ({ coach, day: coachDay(week, dayKey, coach), minutes: block.kind === 'lesson' ? travelTimes[coach.id]?.[block.schoolId] : undefined }))
+    .sort((a, b) => order(a.day) - order(b.day) || (far(a) === far(b) ? 0 : far(a) - far(b)))
+}
+
 // Coach Profiles level, weakest first. Coaches saved before levels existed fall back to the old Lead Coach toggle.
 export const LEVELS = ['beginner', 'intermediate', 'advanced']
 export const coachLevel = (c) => (LEVELS.includes(c?.coach_level) ? c.coach_level : c?.can_lead ? 'advanced' : 'beginner')

@@ -778,3 +778,19 @@ console.log('copy from a week: all checks passed')
   assert.ok(R.withCoach([wk], { id: 78, employment_type: 'part-timer' })[0].availability[78].every((x) => x === 'unavailable'))
   console.log('new coach: all checks passed')
 }
+
+// who could join a school: ready first (nearest first, unknown distance last), then those elsewhere, then OFF / X
+{
+  const wk = structuredClone(weeks[0])
+  const block = wk.days[0].blocks[0]
+  const all = R.coachChoices(wk, 'mon', block, coaches)
+  assert.ok(all.every((c) => !block.coaches.some((x) => x.id === c.coach.id)), 'nobody who is already there')
+  const group = (c) => (c.day.status === 'off' || c.day.status === 'unavailable' ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
+  assert.deepEqual(all.map(group), all.map(group).toSorted(), 'ready, then elsewhere, then away')
+  const ready = all.filter((c) => !group(c)).map((c) => c.coach.id)
+  assert.ok(ready.length > 1)
+  const travel = { [ready.at(-1)]: { [block.schoolId]: 5 } }
+  const near = R.coachChoices(wk, 'mon', block, coaches, travel)[0]
+  assert.deepEqual([near.coach.id, near.minutes], [ready.at(-1), 5], 'the nearest ready coach comes first')
+  console.log('coach choices: all checks passed')
+}
