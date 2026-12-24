@@ -10,7 +10,7 @@ where to be on days without a preschool.
 ## What it does
 
 - In a private chat with the bot, `/week` and `/next` answer with the coach's own seven days.
-- The first time, the coach taps their name; the bot remembers it. `/name` changes it.
+- The first time, the coach taps Intern or Part-timer, then their name; the bot remembers it. `/name` changes it.
 - It answers only people who are in the coaches' group, checked on every message.
 - It shows the roster last sent to the group, never unfinished changes. A week not sent yet says so.
 - In the group itself it stays silent.

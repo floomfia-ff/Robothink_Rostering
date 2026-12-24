@@ -113,6 +113,20 @@ export async function handle(req, { env, fetch, now }) {
       return say(weekText(id, sent, coach, coaches, today))
     }
 
+    // Who are you: intern or part-timer first, then only those names. A tap changes the same message.
+    const kinds = [['intern', 'Intern'], ['part-timer', 'Part-timer']]
+    const askKind = ['Are you an intern or a part-timer?', [kinds.map(([kind, label]) => ({ text: label, callback_data: `list:${kind}` }))]]
+    const askName = (kind) => {
+      const names = active.filter((c) => (c.employment_type === 'intern') === (kind === 'intern')).map((c) => ({ text: c.name, callback_data: `me:${c.id}` }))
+      return ['Tap your name.', [...names.flatMap((_, i) => (i % 2 ? [] : [names.slice(i, i + 2)])), [{ text: '« Back', callback_data: 'list:' }]]]
+    }
+
+    if (tap?.data?.startsWith('list:')) {
+      const kind = tap.data.slice(5)
+      const [text, buttons] = kinds.some(([k]) => k === kind) ? askName(kind) : askKind
+      await telegram('editMessageText', { chat_id: chat.id, message_id: tap.message.message_id, text, reply_markup: { inline_keyboard: buttons } })
+      return done()
+    }
     if (tap) {
       const coach = active.find((c) => `me:${c.id}` === tap.data)
       if (!coach) {
@@ -127,10 +141,8 @@ export async function handle(req, { env, fetch, now }) {
 
     const command = /^\/(\w+)/.exec((update.message.text ?? '').trim())?.[1].toLowerCase()
     const me = active.find((c) => c.id === links[0]?.coach_id)
-    if (!me || command === 'name') {
-      const buttons = active.map((c) => ({ text: c.name, callback_data: `me:${c.id}` }))
-      await say('Which coach are you? Tap your name.', buttons.flatMap((_, i) => (i % 2 ? [] : [buttons.slice(i, i + 2)])))
-    } else if (command === 'week' || command === 'next') await showWeek(me, command === 'next' ? 1 : 0)
+    if (!me || command === 'name') await say(...askKind)
+    else if (command === 'week' || command === 'next') await showWeek(me, command === 'next' ? 1 : 0)
     else await say(`Hi ${safe(me.name)}. Here is what I can do:\n\n${HELP}`)
   } catch {
     await say(SORRY).catch(() => {})

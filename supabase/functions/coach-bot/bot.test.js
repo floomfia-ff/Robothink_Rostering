@@ -64,7 +64,7 @@ const run = async (w, update, { headers = { 'X-Telegram-Bot-Api-Secret-Token': s
   return { status: res.status, body: text && JSON.parse(text), calls, reads, said: said.map((c) => c.text), buttons: said.flatMap((c) => c.reply_markup?.inline_keyboard ?? []), to: said.map((c) => c.chat_id) }
 }
 const text = (t, id = 50, type = 'private') => ({ message: { text: t, chat: { id: type === 'private' ? id : -100555, type }, from: { id } } })
-const tap = (data, id = 50) => ({ callback_query: { id: 'q', data, from: { id }, message: { chat: { id, type: 'private' } } } })
+const tap = (data, id = 50) => ({ callback_query: { id: 'q', data, from: { id }, message: { message_id: 7, chat: { id, type: 'private' } } } })
 
 // only Telegram gets in
 for (const headers of [{}, { 'X-Telegram-Bot-Api-Secret-Token': 'x' }, { 'X-Telegram-Bot-Api-Secret-Token': TOKEN }]) {
@@ -98,15 +98,25 @@ assert.match((await run(world(), text('/next'))).said[0], /28 Dec to 3 Jan<\/b>\
 // the first time: pick a name, then it is remembered
 const fresh = world({ links: {} })
 const first = await run(fresh, text('/start'))
-assert.match(first.said[0], /Which coach are you/)
-assert.deepEqual(first.buttons.flat(), coaches.slice(0, 3).map((c) => ({ text: c.name, callback_data: `me:${c.id}` })), 'only coaches in use')
+assert.match(first.said[0], /intern or a part-timer/)
+assert.deepEqual(first.buttons, [[{ text: 'Intern', callback_data: 'list:intern' }, { text: 'Part-timer', callback_data: 'list:part-timer' }]])
+const list = async (kind) => {
+  const r = await run(fresh, tap(`list:${kind}`))
+  const edit = r.calls.at(-1)
+  assert.deepEqual([edit.method, edit.chat_id, edit.message_id, r.said.length, fresh.links[50]], ['editMessageText', 50, 7, 0, undefined], 'the same message changes, nobody is linked yet')
+  return edit.reply_markup.inline_keyboard
+}
+const back = [{ text: '« Back', callback_data: 'list:' }]
+assert.deepEqual(await list('intern'), [[{ text: 'Zeline', callback_data: 'me:1' }, { text: 'Kathleen', callback_data: 'me:2' }], back], 'only interns in use')
+assert.deepEqual(await list('part-timer'), [[{ text: 'Hazel & Co', callback_data: 'me:3' }], back])
+for (const kind of ['', 'x']) assert.deepEqual(await list(kind), first.buttons, 'back to the first question')
 const picked = await run(fresh, tap('me:2'))
 assert.equal(picked.calls[0].method, 'answerCallbackQuery')
 assert.match(picked.said[0], /Hi Kathleen/)
 assert.match(picked.said[1], /Kathleen, 21 Dec/)
 assert.equal(fresh.links[50], 2)
 assert.match((await run(fresh, text('/week'))).said[0], /Kathleen/)
-assert.match((await run(fresh, text('/name'))).said[0], /Which coach/)
+assert.match((await run(fresh, text('/name'))).said[0], /intern or a part-timer/)
 assert.match((await run(fresh, text('hello'))).said[0], /Hi Kathleen[^]*\/week/)
 assert.match((await run(fresh, { message: { photo: [], chat: { id: 50, type: 'private' }, from: { id: 50 } } })).said[0], /\/week/, 'a picture is answered with help')
 for (const bad of ['me:4', 'me:99', 'x', 'me:1 or 1=1']) {
@@ -114,11 +124,11 @@ for (const bad of ['me:4', 'me:99', 'x', 'me:1 or 1=1']) {
   assert.match(r.said[0], /no longer on the roster/)
   assert.equal(fresh.links[50], 2, bad)
 }
-assert.match((await run(world({ links: { 50: 4 } }), text('/week'))).said[0], /Which coach/, 'someone removed from the roster')
+assert.match((await run(world({ links: { 50: 4 } }), text('/week'))).said[0], /intern or a part-timer/, 'someone removed from the roster')
 
 // people outside the group get nothing, whichever way Telegram says so
 for (const member of [{ ok: true, result: { status: 'left' } }, { ok: true, result: { status: 'kicked' } }, { ok: true, result: { status: 'restricted', is_member: false } }, { ok: false, description: 'Bad Request: user not found' }, { ok: false, description: 'Bad Request: PARTICIPANT_ID_INVALID' }]) {
-  for (const update of [text('/week'), tap('me:1')]) {
+  for (const update of [text('/week'), tap('me:1'), tap('list:intern')]) {
     const w = world({ member })
     const r = await run(w, update)
     assert.match(r.said[0], /for RoboThink coaches/)
