@@ -1,7 +1,8 @@
 # send-roster Edge Function
 
-Posts the week's roster as a picture to the coaches' Telegram group when an admin presses **Send to coaches**. It reads and
-writes no tables.
+Posts the week's roster as a picture to the coaches' Telegram group when an admin presses **Send to coaches**. After
+Telegram accepts it, it notes what was sent in `roster_sends` (`sql/13_roster_sends.sql`), so the site can show whether
+a week was sent and whether it changed since.
 
 ## Set it up (once)
 

@@ -864,3 +864,35 @@ console.log('copy from a week: all checks passed')
   assert.deepEqual(wk.availability[part.id], ['available', ...Array(6).fill('unavailable')])
   console.log('part-timers in one go: all checks passed')
 }
+
+// changed since it was sent: only what a coach would do differently, and undoing it counts as unchanged
+{
+  const wk = structuredClone(weeks[0])
+  const sent = JSON.parse(JSON.stringify({ days: wk.days, availability: wk.availability }))
+  const diff = (edit, was = sent, today = wk.id) => {
+    const copy = structuredClone(wk)
+    edit(copy)
+    return R.changedSinceSent(copy, was, coaches, today)
+  }
+  const [day, block] = wk.days.flatMap((d) => d.blocks.map((b) => [d, b])).find(([, b]) => b.kind === 'lesson' && b.coaches.length > 1 && b.slots.length)
+  const at = (w) => w.days.find((d) => d.key === day.key).blocks.find((b) => b.id === block.id)
+  const who = (b) => b.coaches.map((c) => coaches.find((x) => x.id === c.id).name).toSorted()
+  assert.deepEqual(diff(() => {}), [])
+  assert.deepEqual(diff((w) => at(w).slots.forEach((s) => { s.students = 99; s.builds = [] })), [], 'student numbers move all the time')
+  assert.deepEqual(diff((w) => { at(w).slots[0].time = '08:00 - 09:00' }).toSorted(), who(block), 'a new time is news to everyone there')
+  assert.deepEqual(diff((w) => { at(w).slots = []; at(w).unread = true }), [], 'a time that could not be read is not')
+  const timeless = structuredClone(sent)
+  Object.assign(at(timeless), { slots: [], unread: true })
+  assert.deepEqual(diff(() => {}, timeless).toSorted(), who(block), 'sent without times: they are news once known')
+  const out = block.coaches.at(-1).id
+  assert.deepEqual(diff((w) => R.removeCoach(w, day.key, block.id, block.coaches.length - 1)), [coaches.find((c) => c.id === out).name])
+  assert.equal(diff((w) => R.setRole(w, day.key, block.id, block.coaches.length - 1, 'shadow')).length, 1, 'a role too')
+  const idle = coaches.find((c) => c.employment_type !== 'intern' && R.availability(wk, c.id, day.key) === 'unavailable')
+  assert.deepEqual(diff((w) => R.setAvailability(w, day.key, idle.id, 'off')), [], 'X or OFF: not working either way')
+  assert.deepEqual(diff((w) => R.addCoach(w, day.key, block.id, idle.id)), [idle.name])
+  const move = (w) => R.removeCoach(w, day.key, block.id, 0)
+  const dayAt = (n) => new Date(Date.parse(wk.id) + (wk.days.indexOf(day) + n) * 86400000).toISOString().slice(0, 10)
+  assert.equal(diff(move, sent, dayAt(0)).length, 1, 'today still counts')
+  assert.deepEqual(diff(move, sent, dayAt(1)), [], 'a day already over does not')
+  console.log('changed since sent: all checks passed')
+}

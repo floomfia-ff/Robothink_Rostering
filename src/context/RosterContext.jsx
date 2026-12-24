@@ -224,7 +224,7 @@ export function RosterProvider({ children }) {
   }
 
   const value = {
-    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving, conflict,
+    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], sent: roster.sent?.[weekId], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving, conflict,
     // After a refused save: takes the other person's version and drops what couldn't be saved. The page takes no
     // input meanwhile, and no save runs until the new version is really on screen.
     loadLatest: async () => {
@@ -241,6 +241,7 @@ export function RosterProvider({ children }) {
       )
       setReloading(false)
     },
+    markSent: (id, sent) => setRoster((r) => ({ ...r, sent: { ...r.sent, [id]: sent } })),
     setWeekId: openWeek,
     swapTarget, setSwapTarget,
     openSwap: (dayKey, blockId, index) => setSwapTarget({ dayKey, blockId, index }),

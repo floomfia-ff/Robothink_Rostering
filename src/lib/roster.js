@@ -21,7 +21,7 @@ export { isValidAddress } from '../../supabase/functions/roster/logic.js'
 import { addDays } from '../../supabase/functions/roster/logic.js'
 
 // Which day of this week is today in Singapore (0 = Monday); -1 when this isn't the current week.
-const singaporeToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+export const singaporeToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 export const todayIndex = (week) => {
   const today = singaporeToday()
   return week.days.findIndex((_, i) => addDays(week.id, i) === today)
@@ -102,6 +102,23 @@ export function coachDay(week, dayKey, coach) {
   if (block) return { status: 'assigned', where: block.name }
   if (isWorking(week, dayKey, coach)) return { status: 'assigned', where: 'WCP' }
   return { status: 'free' }
+}
+
+// Names of the coaches whose week is different from what they were sent: where they are, their role, the lesson times,
+// or whether they work that day. Days already over don't count, nor do student numbers and builds, which move on the
+// lesson plan all the time.
+export function changedSinceSent(week, sent, coaches, today = singaporeToday()) {
+  const told = (w, day, coach) => {
+    const s = coachDay(w, day.key, coach)
+    const block = s.status === 'assigned' ? placementOf(day, coach.id) : undefined
+    return { place: JSON.stringify([s.where ?? '', block?.coaches.find((c) => c.id === coach.id).role, !!block?.noLesson]), times: block && !block.unread ? block.slots.map((x) => x.time).join() : null }
+  }
+  return coaches.filter((coach) => week.days.some((day, i) => {
+    if (addDays(week.id, i) < today) return false
+    const [now, then] = [told(week, day, coach), told(sent, sent.days[i], coach)]
+    // times the lesson plan can't give now say nothing; times missing from what was sent are news once they are known
+    return now.place !== then.place || (now.times !== null && now.times !== (then.times ?? ''))
+  })).map((c) => c.name)
 }
 
 // Everyone who could join `block` that day: free or at WCP first, then coaches at other venues, then part-timers who are

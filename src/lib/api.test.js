@@ -167,16 +167,27 @@ await new Promise((r) => setTimeout(r, 20)) // an unhandled rejection would stop
   let asked
   globalThis.fetch = async (url, { method, body }) => {
     asked = { url: String(url), method, body }
-    return Response.json({ sent: true })
+    return Response.json({ sent: true, sentAt: '2026-12-24T07:10:00.120Z' })
   }
-  await api.sendRoster(new Blob(['%PDF-']), '21-Dec to 27-Dec', true)
+  const week = { id: '2026-12-21', label: '21-Dec to 27-Dec', days: [], availability: { 1: ['off'] }, updatedAt: 'x' }
+  const noted = await api.sendRoster(new Blob(['%PDF-']), week, true)
+  assert.deepEqual(noted, { at: '2026-12-24T07:10:00.120Z', days: [], availability: week.availability })
+  assert.deepEqual(JSON.parse(asked.body.get('week')), { id: week.id, days: [], availability: week.availability })
+  // the database's own copy: another way to write the time, its fields in another order
+  const theirs = (sent) => api.isNews({ coaches: [], weeks: [], sent })
+  api.adoptRoster({ coaches: [], weeks: [], sent: {} })
+  await api.sendRoster(new Blob(['%PDF-']), week, true)
+  assert.equal(theirs({ '2026-12-21': { availability: {}, days: [], at: '2026-12-24T07:10:00.12+00:00' } }), false, 'your own send is not news')
+  assert.equal(theirs({ '2026-12-21': { at: '2026-12-24T08:00:00+00:00' } }), true, "someone else's is")
+  globalThis.fetch = async () => Response.json({ sent: true, sentAt: null })
+  assert.equal(await api.sendRoster(new Blob([]), week, false), null, 'sent, but not noted')
   assert.equal(asked.url, 'http://fake.test/functions/v1/send-roster')
   assert.equal(asked.method, 'POST')
   assert.deepEqual([asked.body.get('label'), asked.body.get('update'), asked.body.get('file').size], ['21-Dec to 27-Dec', 'true', 5])
   globalThis.fetch = async () => Response.json({ error: 'One step left' }, { status: 503 })
-  await assert.rejects(api.sendRoster(new Blob([]), 'x', false), { message: 'One step left' })
+  await assert.rejects(api.sendRoster(new Blob([]), {}, false), { message: 'One step left' })
   globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
-  await assert.rejects(api.sendRoster(new Blob([]), 'x', false), /check the group/, 'it may have been sent before the line dropped')
+  await assert.rejects(api.sendRoster(new Blob([]), {}, false), /check the group/, 'it may have been sent before the line dropped')
 }
 
 await vite.close()

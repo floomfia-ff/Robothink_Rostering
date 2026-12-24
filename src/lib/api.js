@@ -53,7 +53,9 @@ export const adoptRoster = (roster) => {
 }
 
 // Is there anything in it the save baseline doesn't have yet?
-export const isNews = (roster) => JSON.stringify(roster) !== JSON.stringify(baseline)
+// What was sent is compared by its time: the database hands the copy back with its fields in another order.
+const comparable = (roster) => JSON.stringify({ ...roster, sent: Object.entries(roster.sent ?? {}).map(([id, s]) => [id, Date.parse(s.at)]).toSorted() })
+export const isNews = (roster) => comparable(roster) !== comparable(baseline)
 
 export const loadWeek = (id) => request('GET', `/weeks/${id}`)
 
@@ -78,11 +80,13 @@ export async function restoreWeek(id) {
 }
 
 // Posts the week's picture to the coaches' Telegram group. A function of its own, so the roster one never holds the bot token.
-export async function sendRoster(picture, label, update) {
+// Returns what the server noted as sent, or null when it was sent but the note couldn't be kept.
+export async function sendRoster(picture, { id, label, days, availability }, update) {
   const body = new FormData()
   body.append('file', picture, 'roster.png')
   body.append('label', label)
   body.append('update', String(update))
+  body.append('week', JSON.stringify({ id, days, availability }))
   const token = await accessToken()
   const res = await fetch(URL.replace(/roster\/?$/, 'send-roster'), {
     method: 'POST',
@@ -92,7 +96,13 @@ export async function sendRoster(picture, label, update) {
   }).catch(() => {
     throw new Error('No answer from the sender. The roster may still have arrived, so check the group before sending again.')
   })
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status} ${res.statusText}`)
+  const reply = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(reply.error || `${res.status} ${res.statusText}`)
+  if (!reply.sentAt) return null
+  const sent = { at: reply.sentAt, days, availability }
+  baseline.sent = { ...baseline.sent, [id]: sent }
+  ping()
+  return sent
 }
 
 // One batch of OneMap travel times: { done, remaining, total }.

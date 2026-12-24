@@ -6,7 +6,20 @@
 const ALLOWED_ORIGINS = ['https://robothink-rostering.vercel.app', 'http://localhost:5173']
 const MAX_BYTES = 10 * 1024 * 1024 // Telegram's own limit for a photo
 const isPng = async (file) => (await file.slice(0, 8).text()).endsWith('PNG\r\n\x1a\n')
+const WEEK = /^\d{4}-\d\d-\d\d$/
+const MAX_WEEK = 500_000 // characters; a real week is about 10,000
 const LABEL = /^\d{1,2}-[A-Z][a-z]{2} to \d{1,2}-[A-Z][a-z]{2}$/ // "21-Dec to 27-Dec", as the site writes a week
+
+// The week in the picture, kept so the site can show what was sent and whether it changed since.
+const readWeek = (text) => {
+  if (typeof text !== 'string' || text.length > MAX_WEEK) return null
+  try {
+    const { id, days, availability } = JSON.parse(text)
+    return WEEK.test(id) && Array.isArray(days) && days.length === 7 && availability && typeof availability === 'object' ? { id, days, availability } : null
+  } catch {
+    return null
+  }
+}
 
 const message = (label, update) =>
   update
@@ -48,6 +61,9 @@ export async function handle(req, { env, fetch }) {
   if (!(file instanceof Blob) || file.size > MAX_BYTES || !(await isPng(file))) {
     return fail('The roster must be a PNG picture of up to 10 MB.', 400)
   }
+  // A page loaded before this shipped sends no week: its roster still goes out, just without a note of it.
+  const week = form.has('week') ? readWeek(form.get('week')) : undefined
+  if (week === null) return fail('The week is missing or in an unexpected format.', 400)
 
   const bot = env('TELEGRAM_BOT_TOKEN')
   if (!bot) return fail("The bot isn't connected yet: add TELEGRAM_BOT_TOKEN to the function's secrets in Supabase.", 503)
@@ -84,8 +100,23 @@ export async function handle(req, { env, fetch }) {
   body.append('photo', file, `Roster ${label}.png`) // a photo shows in the chat; a document has to be opened
   try {
     const answer = await telegram('sendPhoto', body)
-    return answer.ok ? reply({ sent: true }) : refused(answer)
+    if (!answer.ok) return refused(answer)
   } catch {
     return fail("Telegram didn't answer. It may still have arrived, so check the group before sending again.", 502)
   }
+
+  // It is in the group now, so a failure from here on must never read as "not sent".
+  const sentAt = new Date().toISOString()
+  const note = () => fetch(`${env('SUPABASE_URL')}/rest/v1/roster_sends?on_conflict=week_id`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`, apikey: env('SUPABASE_SERVICE_ROLE_KEY'),
+      'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal',
+    },
+    body: JSON.stringify({ week_id: week.id, sent_at: sentAt, roster: { days: week.days, availability: week.availability } }),
+    signal: AbortSignal.timeout(8000), // the page waits 60 seconds in all
+  }).then((res) => res.ok, () => false)
+  // Just after waking, the database can refuse its key for about a second (see the roster function), so it is tried twice.
+  const noted = week && ((await note()) || (await new Promise((r) => setTimeout(r, 1000)), await note()))
+  return reply({ sent: true, sentAt: noted ? sentAt : null })
 }

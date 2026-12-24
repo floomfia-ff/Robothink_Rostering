@@ -23,6 +23,7 @@ If you need a different shape, tell the UI owner and update this file in the sam
 | `planError` | Text when the lesson plan sheet could not be read, otherwise `null`. Everything else still loads. |
 | `unmatchedSchools` | Names of active schools in the database that are not on the sheet (check the spelling). |
 | `weeks` | Every saved week, plus the current week (Singapore time) if it is not saved yet. |
+| `sent` | `{ weekId: { at, days, availability } }`: what the coaches were last sent for each recent week, written by `send-roster`. A week with no entry has no send on record (weeks sent before 24 Dec 2026 have none). |
 | `travelTimes` | `{ coachId: { schoolId: minutes } }` by public transport from the coach's MRT to the school, OneMap, a Tuesday at 2pm. Only times still matching the coach's MRT and the school's postcode; `null` = no route. |
 | `unrecognisedStations` | Coach ids whose MRT OneMap could not find (fix the spelling, then work the times out again). |
 

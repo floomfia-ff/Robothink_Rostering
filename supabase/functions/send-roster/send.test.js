@@ -12,8 +12,9 @@ const form = (fields = {}) => {
   return f
 }
 const seen = []
-const call = async ({ method = 'POST', token = 'admin', body = form(), env = {}, telegram = () => ({ ok: true, result: {} }), headers = {} } = {}) => {
-  seen.length = 0
+let noted = []
+const call = async ({ keep = () => new Response(null, { status: 201 }), method = 'POST', token = 'admin', body = form(), env = {}, telegram = () => ({ ok: true, result: {} }), headers = {} } = {}) => {
+  seen.length = noted.length = 0
   const secrets = { ...settings, ...env }
   const logged = []
   const realError = console.error
@@ -26,6 +27,11 @@ const call = async ({ method = 'POST', token = 'admin', body = form(), env = {},
         const who = o.headers.Authorization.replace('Bearer ', '')
         return who === 'stranger' ? Response.json({}, { status: 401 }) : Response.json({ app_metadata: { role: who } })
       }
+      if (String(url).startsWith('https://sb.test/rest/v1/')) {
+        assert.equal(seen.length, 1, 'noted only once Telegram has it')
+        noted.push({ url: String(url), ...o, body: JSON.parse(o.body) })
+        return keep()
+      }
       assert.ok(String(url).startsWith(`https://api.telegram.org/bot${TOKEN}/`))
       seen.push({ method: String(url).split('/').at(-1).split('?')[0], body: o.body })
       return Response.json(telegram(seen.at(-1)))
@@ -34,7 +40,7 @@ const call = async ({ method = 'POST', token = 'admin', body = form(), env = {},
   console.error = realError
   const text = await res.text()
   assert.ok(!`${text} ${logged.join(' ')}`.includes('SECRET'), 'the token never leaves the function')
-  return { status: res.status, headers: res.headers, error: text ? JSON.parse(text).error : undefined }
+  return { status: res.status, headers: res.headers, error: text ? JSON.parse(text).error : undefined, sentAt: text ? JSON.parse(text).sentAt : undefined }
 }
 
 // who may send
@@ -57,6 +63,30 @@ assert.equal(seen[0].body.get('caption'), '📅 <b>Roster for 21-Dec to 27-Dec</
 assert.equal(seen[0].body.get('photo').name, 'Roster 21-Dec to 27-Dec.png')
 await call({ body: form({ update: 'true' }) })
 assert.equal(seen[0].body.get('caption'), '🔄 <b>Updated roster for 21-Dec to 27-Dec</b>\nPlease use this one instead of the last.\n* Lead Coach, # Shadow')
+
+assert.equal(noted.length, 0, 'an older page sends no week, so nothing is noted')
+
+// what was sent is noted, so the site can show it
+const week = { id: '2026-12-21', days: Array.from({ length: 7 }, () => ({ blocks: [] })), availability: { 1: ['off'] } }
+const sent = await call({ body: form({ week: JSON.stringify({ ...week, extra: 'x' }) }) })
+assert.equal(sent.status, 200)
+assert.equal(noted[0].url, 'https://sb.test/rest/v1/roster_sends?on_conflict=week_id')
+assert.match(noted[0].headers.Prefer, /merge-duplicates/, 'sending again replaces the note')
+assert.deepEqual(noted[0].body, { week_id: '2026-12-21', sent_at: sent.sentAt, roster: { days: week.days, availability: week.availability } })
+for (const keep of [() => new Response('no', { status: 500 }), () => { throw new Error('down') }]) {
+  const unnoted = await call({ body: form({ week: JSON.stringify(week) }), keep })
+  assert.deepEqual([unnoted.status, unnoted.sentAt], [200, null], 'it is in the group, so never reported as not sent')
+  assert.deepEqual([noted.length, seen.length], [2, 1], 'the note is tried again, the picture never')
+}
+let tries = 0
+const second = await call({ body: form({ week: JSON.stringify(week) }), keep: () => new Response('', { status: tries++ ? 201 : 401 }) })
+assert.ok(second.sentAt, 'refused just after waking, kept on the second try')
+await call({ body: form({ week: JSON.stringify(week) }), telegram: () => ({ ok: false, error_code: 403, description: 'kicked' }) })
+assert.equal(noted.length, 0, 'not sent, not noted')
+for (const bad of ['', '{', 'null', JSON.stringify({ ...week, id: 'x' }), JSON.stringify({ ...week, days: [] }), JSON.stringify({ ...week, availability: null }), JSON.stringify({ ...week, pad: 'x'.repeat(500000) })]) {
+  assert.equal((await call({ body: form({ week: bad }) })).status, 400, bad.slice(0, 40))
+  assert.equal(seen.length, 0)
+}
 
 // the page can't make the bot say or send anything else
 for (const bad of [{ label: 'Free crypto <a href="x">' }, { label: null }, { file: null }, { file: 'text' }, { file: new Blob(['hello'], { type: 'image/png' }) }, { file: new Blob(['%PDF-1.4']) }, { file: png(10 * 1024 * 1024) }]) {

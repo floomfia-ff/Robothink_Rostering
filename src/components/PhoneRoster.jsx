@@ -4,6 +4,7 @@ import { baseCoaches, blockStatus, coachChoices, coachDay, dayTotals, isWeekend,
 import { trapTab } from '../lib/focusTrap.js'
 import { ActionButton, ChangesSummary, coachWeek, NewWeekPanel, PlanProblems, useWeekActions } from './HeaderControls.jsx'
 import SaveStatus from './SaveStatus.jsx'
+import SentStatus from './SentStatus.jsx'
 import { SITES } from './TopNav.jsx'
 import { DAY_TONE, useBlockActions } from './VenueRow.jsx'
 import { AddVenue } from './WeeklyGrid.jsx'
@@ -161,6 +162,7 @@ export default function PhoneRoster() {
           )}
           <SaveStatus />
         </div>
+        <SentStatus className="block" />
         <ChangesSummary />
 
         {byCoach ? (

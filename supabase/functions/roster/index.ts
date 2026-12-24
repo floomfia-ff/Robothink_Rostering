@@ -288,13 +288,14 @@ async function handle(req: Request) {
       const current = currentMonday(new Date())
       const cutoff = recentCutoff(new Date())
       // only recent weeks (and the saved week just before them, for carry-over) are loaded in full; older ones are light stubs
-      const [coaches, schools, bases, travelRows, rules, all, recent, before, { plan, planError }] = await Promise.all([
+      const [coaches, schools, bases, travelRows, rules, all, recent, before, sends, { plan, planError }] = await Promise.all([
         getCoaches(), schoolsReply, db.from('roster_bases').select('id,code,name,address').order('id').then(ok),
         db.from('travel_times').select('*').then(ok), getRules(),
         db.from('roster_weeks').select('id,status,deleted_at').order('id').then(ok),
         db.from('roster_weeks').select('id,status,changed_since_publish,data,deleted_at,updated_at').gte('id', cutoff).order('id').then(ok),
         db.from('roster_weeks').select('id,status,changed_since_publish,data').lt('id', cutoff).is('deleted_at', null)
           .order('id', { ascending: false }).limit(1).maybeSingle().then(ok),
+        db.from('roster_sends').select('week_id,sent_at,roster').gte('week_id', cutoff).order('week_id').then(ok),
         schoolsReply.then(loadPlan),
       ])
       const rows = recent.filter((w) => !w.deleted_at)
@@ -310,7 +311,8 @@ async function handle(req: Request) {
         built.sort((x, y) => x.id.localeCompare(y.id))
       }
       const weeks = [...archived, ...built]
-      return json({ coaches, schools, bases, weeks, planError, unmatchedSchools: plan?.unmatched ?? [], deletedWeeks, rules, ...travelMap(travelRows, coaches, schools) })
+      const sent = Object.fromEntries(sends.map((s) => [s.week_id, { at: s.sent_at, ...s.roster }]))
+      return json({ coaches, schools, bases, weeks, planError, unmatchedSchools: plan?.unmatched ?? [], deletedWeeks, rules, sent, ...travelMap(travelRows, coaches, schools) })
     }
 
     // Works out up to `limit` missing travel times and saves each one as soon as it's known.

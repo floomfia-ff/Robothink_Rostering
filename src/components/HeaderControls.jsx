@@ -3,8 +3,9 @@ import { useRoster } from '../context/RosterContext.jsx'
 import { downloadXlsx, saveFile, sheetCells, sheetFor } from '../lib/export.js'
 import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
+import SentStatus, { nameList, sentWhen } from './SentStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
-import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
+import { changedSinceSent, coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
 import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
@@ -203,7 +204,7 @@ export function ActionButton({ action, ask, label, working, done, failed = 'Fail
 
 // What the week's buttons do and ask first. Shared by the header below and the phone view.
 export function useWeekActions() {
-  const { week, coaches, coachById, rules, planError } = useRoster()
+  const { week, coaches, coachById, rules, planError, sent, markSent } = useRoster()
   const everyone = Object.values(coachById)
   // ClipboardItem takes the promise so the copy still counts as part of the click
   const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': rosterPicture(week, coaches, everyone) })])
@@ -212,12 +213,14 @@ export function useWeekActions() {
   const staffing = staffWarnings(week, everyone, rules)
   const askSend = () => {
     setSendError('')
+    const changed = sent ? changedSinceSent(week, sent, coaches) : []
     return confirm({
       title: `Send ${week.label} to the coaches?`,
       icon: <Send className="h-5 w-5" />,
       body: (
         <>
-          <p>The roster goes to the Telegram group as a picture. Pick update if you already sent this week, so coaches know to use the new one.</p>
+          <p>The roster goes to the Telegram group as a picture. {sent ? `This week was sent on ${sentWhen(sent.at)}.` : 'Pick update if you already sent this week, so coaches know to use the new one.'}</p>
+          {sent && <p className="mt-2">{changed.length ? `It has changed since for ${nameList(changed)}. Send it as an update, so coaches know to use the new one.` : 'Nothing has changed for the coaches since.'}</p>}
           {planError && <p className="mt-2 font-semibold text-red-700">The lesson plan couldn&rsquo;t be read, so lesson times and student numbers will be missing.</p>}
           {staffing.length > 0 && (
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900">
@@ -233,7 +236,9 @@ export function useWeekActions() {
   }
   const send = async (answer) => {
     try {
-      await sendRoster(await rosterPicture(week, coaches, everyone), week.label, answer === 'alt')
+      const noted = await sendRoster(await rosterPicture(week, coaches, everyone), week, answer === 'alt')
+      if (noted) markSent(week.id, noted)
+      else setSendError("The roster was sent, but the site couldn't note it, so this week won't show as sent.")
     } catch (e) {
       setSendError(e.message || "Couldn't send the roster.")
       return false
@@ -382,6 +387,7 @@ export default function HeaderControls() {
             Weekly Roster
           </h1>
           <SaveStatus />
+          <SentStatus />
           <PopMenu trigger={<><Download /> Export</>} className={KEY}>
             <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
             <ActionButton action={exportExcel} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
