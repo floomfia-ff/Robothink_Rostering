@@ -21,7 +21,10 @@ const placeText = (s) => s.where ?? { off: 'Day off', unavailable: 'Not availabl
 const placeTone = (s) => ({ assigned: 'text-emerald-700', free: 'text-amber-700' })[s.status] ?? 'text-slate-500'
 
 // What a school needs, on its card and as the dot on its day.
-const problem = (block) => (blockStatus(block)?.tone !== 'yellow' ? '' : block.coaches.length ? 'No lead' : 'No coaches')
+const problem = (block) => {
+  const status = blockStatus(block)
+  return status?.tone === 'yellow' ? status.label : ''
+}
 
 export default function PhoneRoster() {
   const { week, weekId, weeks, setWeekId, coaches, coachById, busy, dirty, conflict, canUndo, undo } = useRoster()

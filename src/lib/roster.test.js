@@ -794,3 +794,42 @@ console.log('copy from a week: all checks passed')
   assert.deepEqual([near.coach.id, near.minutes], [ready.at(-1), 5], 'the nearest ready coach comes first')
   console.log('coach choices: all checks passed')
 }
+
+// staffing: a class with no coaches, coaches where there is no class, then too few coaches, in that order
+{
+  const wk = structuredClone(weeks[0])
+  assert.deepEqual(R.staffWarnings(wk, coaches), ['MON 19-Oct: SPL Woodlands has 2 coaches for a class of 8; the Rules tab asks for 3.', 'TUE 20-Oct: MBR Fusionopolis has 3 coaches for a class of 11; the Rules tab asks for 4.',
+    'THU 22-Oct: MBR Creative has 3 coaches for a class of 11; the Rules tab asks for 4.', 'THU 22-Oct: MBR East Coast has 3 coaches for a class of 10; the Rules tab asks for 4.',
+    'FRI 23-Oct: MBR Toa Payoh has 3 coaches for a class of 11; the Rules tab asks for 4.', 'FRI 23-Oct: MBR Cairnhill has 2 coaches for a class of 7; the Rules tab asks for 3.',
+    'FRI 23-Oct: MBR Punggol has 3 coaches for a class of 12; the Rules tab asks for 4.', 'FRI 23-Oct: SPL Bukit Timah has 3 coaches for a class of 12; the Rules tab asks for 4.'])
+  const easy = [{ kind: 'students_per_coach', value: '6' }]
+  assert.deepEqual(R.staffWarnings(wk, coaches, easy), [], 'follows the Rules tab')
+  const [tanjong, dover, woodlands] = wk.days[0].blocks
+  tanjong.slots = []
+  dover.coaches = []
+  woodlands.coaches = [{ ...woodlands.coaches[0], role: 'shadow' }]
+  assert.deepEqual(R.staffWarnings(wk, coaches, easy), ['MON 19-Oct: MBR Dover has no coaches for 9 students.', 'MON 19-Oct: SPL Woodlands has only a Shadow for 15 students.',
+    'MON 19-Oct: MBR Tanjong Pagar has 3 coaches, but the lesson plan has no class there that day.'])
+  assert.equal(R.blockStatus(dover).label, 'No coaches')
+  tanjong.unread = true // students unknown
+  dover.noLesson = true
+  woodlands.slots = []
+  woodlands.coaches = []
+  assert.deepEqual(R.staffWarnings(wk, coaches, easy), [], 'nothing to say: unread, no lesson, no class and nobody there')
+  // a coach removed from the roster doesn't cover a class from today on, but still did on days gone by
+  const left = structuredClone(weeks[0])
+  const only = left.days[0].blocks.find((x) => x.name === 'MBR Dover')
+  only.coaches = [only.coaches[0]]
+  const staff = coaches.map((c) => (c.id === only.coaches[0].id ? { ...c, active: false } : c))
+  const about = (today) => R.staffWarnings(left, staff, easy, today).filter((x) => x.includes('Dover'))
+  assert.deepEqual(about('2026-10-19'), [`MON 19-Oct: MBR Dover has no coaches for 9 students. Removed from the roster: ${staff.find((c) => c.active === false).name}.`])
+  assert.deepEqual(about('2026-10-20'), ['MON 19-Oct: MBR Dover has 1 coach for a class of 9; the Rules tab asks for 2.'])
+  // what Auto-Generate leaves when it has plenty of coaches never asks for more
+  const full = structuredClone(weeks[0])
+  for (const c of coaches) full.availability[c.id] = full.days.map(() => 'available')
+  for (const d of full.days) for (const b of d.blocks) if (b.kind === 'lesson') b.slots = [{ time: '15:00 - 16:00', students: 4 }]
+  R.startFresh(full)
+  R.autoFill(full, coaches)
+  assert.deepEqual(R.staffWarnings(full, coaches), [])
+  console.log('staffing warnings: all checks passed')
+}

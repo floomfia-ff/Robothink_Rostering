@@ -12,7 +12,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
   const box = useRef(null)
   const opener = useRef(document.activeElement)
   useEffect(() => {
-    cancel.current?.focus()
+    cancel.current?.focus({ preventScroll: true }) // on a short screen, open at the title
     const back = opener.current
     return () => back?.focus?.()
   }, [])
@@ -24,12 +24,13 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
+        aria-describedby="confirm-body"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') return e.stopPropagation(), onClose()
           trapTab(e, box.current)
         }}
-        className="rt-pop w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl"
+        className="rt-pop max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
       >
         <div className="flex items-start gap-3">
           <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${icon ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
@@ -37,7 +38,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
           </span>
           <div className="min-w-0">
             <h2 id="confirm-title" className="text-base font-bold text-slate-900">{title}</h2>
-            <div className="mt-1 text-sm text-slate-600">{children}</div>
+            <div id="confirm-body" className="mt-1 text-sm text-slate-600">{children}</div>
           </div>
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2 max-md:flex-col-reverse">

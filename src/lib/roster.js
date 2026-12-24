@@ -21,8 +21,9 @@ export { isValidAddress } from '../../supabase/functions/roster/logic.js'
 import { addDays } from '../../supabase/functions/roster/logic.js'
 
 // Which day of this week is today in Singapore (0 = Monday); -1 when this isn't the current week.
+const singaporeToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 export const todayIndex = (week) => {
-  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+  const today = singaporeToday()
   return week.days.findIndex((_, i) => addDays(week.id, i) === today)
 }
 
@@ -60,7 +61,7 @@ export function blockStatus(block) {
   if (block.noLesson) return { tone: 'grey', label: 'No lesson' }
   if (block.kind === 'program' && block.coaches.length === 0) return { tone: 'grey', label: 'No class' }
   if (block.kind === 'lesson' && requiredCoaches(block) === 0 && block.coaches.length === 0) return { tone: 'grey', label: 'No students' }
-  if (needsLead(block) && !block.coaches.some((c) => c.role === 'lead')) return { tone: 'yellow', label: 'No lead' }
+  if (needsLead(block) && !block.coaches.some((c) => c.role === 'lead')) return { tone: 'yellow', label: block.coaches.length ? 'No lead' : 'No coaches' }
   return { tone: 'green', label: 'OK' }
 }
 
@@ -147,6 +148,35 @@ export function ruleSettings(rules = []) {
     // `note` may name one programme there ("WCP Coding"); without it any of the centre's programmes will do
     centre: on.filter((r) => r.kind === 'fixed_coach' && r.base != null).map(({ coach_id, base, days, note }) => ({ coach_id, base, days: days ?? [], programme: note || null })),
   }
+}
+
+// How many coaches a lesson should have: one for every `ratio` students in its biggest class, never past the max.
+const coachTarget = (block, { ratio, max }) => Math.min(max, Math.ceil(mostStudents(block) / ratio))
+
+// Mistakes a coach or a school would feel on the day, most urgent first: a class with nobody to teach it, coaches sent
+// to a school with no class, then a class with fewer coaches than the Rules tab asks for. An `unread` lesson's students
+// aren't known, so nothing is said about it. `everyone` includes coaches removed from the roster: saved weeks keep
+// them, but from today on they won't turn up.
+export function staffWarnings(week, everyone, rules = [], today = singaporeToday()) {
+  const settings = ruleSettings(rules)
+  const removed = new Map(everyone.filter((c) => c.active === false).map((c) => [c.id, c.name]))
+  const people = (n) => `${n} coach${n === 1 ? '' : 'es'}`
+  const [empty, noClass, short] = [[], [], []]
+  for (const [i, d] of week.days.entries()) for (const b of d.blocks) {
+    if (b.kind !== 'lesson' || b.noLesson || b.unread) continue
+    const at = `${d.label} ${d.date}: ${b.name}`
+    const students = b.slots.reduce((n, s) => n + (Number(s.students) || 0), 0)
+    const coming = b.coaches.filter((c) => addDays(week.id, i) < today || !removed.has(c.id))
+    const gone = b.coaches.filter((c) => !coming.includes(c)).map((c) => removed.get(c.id))
+    const note = gone.length ? ` Removed from the roster: ${gone.join(', ')}.` : ''
+    const have = countedCoaches({ coaches: coming })
+    const want = coachTarget(b, settings)
+    if (!students) {
+      if (b.coaches.length) noClass.push(`${at} has ${people(b.coaches.length)}, but the lesson plan has no class there that day.`)
+    } else if (!have) empty.push(`${at} has ${coming.length ? 'only a Shadow' : 'no coaches'} for ${students} student${students === 1 ? '' : 's'}.${note}`)
+    else if (have < want) short.push(`${at} has ${people(have)} for a class of ${mostStudents(b)}; the Rules tab asks for ${want}.${note}`)
+  }
+  return [...empty, ...noClass, ...short]
 }
 
 // The centre (WCP / DV) a coach is fixed at on this day, if any.
@@ -395,7 +425,8 @@ export function pickLead(pool, leadCount) {
 // `before`: the week as it was, when `week` was just emptied by startFresh. It says which weekend programmes had a
 // class and who was in on both weekend days, which the emptied week can't.
 export function autoFill(week, coaches, travel = {}, rules = [], before = null) {
-  const { ratio, max, fixed, centre } = ruleSettings(rules)
+  const settings = ruleSettings(rules)
+  const { max, fixed, centre } = settings
   const byId = Object.fromEntries(coaches.map((c) => [c.id, c]))
   const leadCount = {}
   for (const d of week.days) for (const b of d.blocks) for (const c of b.coaches) {
@@ -504,7 +535,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
       if (!isWeekend(day.key)) placed.add(best.id)
       return best.b
     }
-    const target = (b) => Math.min(max, Math.ceil(mostStudents(b) / ratio))
+    const target = (b) => coachTarget(b, settings)
     // 1a. a coach fixed at a preschool that has No Lesson today stays at WCP rather than being sent to another
     // school, unless another of their fixed schools has a lesson today. To send them somewhere anyway, drag them
     // there by hand: placements made by hand are kept above.

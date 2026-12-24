@@ -4,7 +4,7 @@ import { downloadXlsx, saveFile, sheetCells, sheetFor } from '../lib/export.js'
 import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
-import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, unreadWithCoaches } from '../lib/roster.js'
+import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
 import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
@@ -209,6 +209,7 @@ export function useWeekActions() {
   const copyPicture = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': rosterPicture(week, coaches, everyone) })])
   const confirm = useConfirm()
   const [sendError, setSendError] = useState('')
+  const staffing = staffWarnings(week, everyone, rules)
   const askSend = () => {
     setSendError('')
     return confirm({
@@ -218,6 +219,12 @@ export function useWeekActions() {
         <>
           <p>The roster goes to the Telegram group as a picture. Pick update if you already sent this week, so coaches know to use the new one.</p>
           {planError && <p className="mt-2 font-semibold text-red-700">The lesson plan couldn&rsquo;t be read, so lesson times and student numbers will be missing.</p>}
+          {staffing.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900">
+              <p id="send-check" className="px-3 pt-2 font-semibold">Check before sending ({staffing.length})</p>
+              <ul tabIndex={0} aria-labelledby="send-check" className="max-h-40 list-disc space-y-1 overflow-y-auto rounded-b-lg py-2 pr-3 pl-7 focus-visible:outline-2 focus-visible:outline-blue-600">{staffing.map((s) => <li key={s}>{s}</li>)}</ul>
+            </div>
+          )}
         </>
       ),
       confirmLabel: 'Send roster',
@@ -274,7 +281,7 @@ export function useWeekActions() {
   const badTimes = week.days.flatMap((d) =>
     d.blocks.filter((b) => b.kind === 'lesson' && b.slots.some((s) => !isValidSlotTime(s.time))).map((b) => `${d.label} ${d.date}: ${b.name} has a time in an unexpected format on the lesson plan sheet.`),
   )
-  const alerts = [...badTimes, ...quota]
+  const alerts = [...staffing, ...badTimes, ...quota]
 
   return {
     copyPicture, send, sendError, clearSendError: () => setSendError(''), askSend, askGenerate, askClear, askCopy, askDelete, alerts,
