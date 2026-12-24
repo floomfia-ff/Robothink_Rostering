@@ -111,12 +111,11 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
   put(r, 1, 'Coaches Available', { bold: true })
   totals.forEach((t, i) => put(r, count(i), t.available, { bold: true }))
 
-  // Availability, interns first: name + 1 when working, OFF dark grey, X black.
-  const isIntern = (c) => c.employment_type === 'intern'
-  for (const c of [...coaches.filter(isIntern), ...coaches.filter((c) => !isIntern(c))]) {
+  // Availability: name + 1 when working, OFF dark grey, X black. Interns only: part-timers were mostly rows of X, and
+  // the ones who are working are named at their school above. The totals still count them.
+  for (const c of coaches.filter((c) => c.employment_type === 'intern')) {
     r++
-    const shade = isIntern(c) ? LIGHT : undefined
-    put(r, 1, c.name, { bg: shade })
+    put(r, 1, c.name, { bg: LIGHT })
     week.days.forEach((d, i) => {
       const { status } = coachDay(week, d.key, c)
       if (status === 'off' || status === 'unavailable') {
@@ -124,8 +123,8 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
         put(r, text(i), status === 'off' ? 'OFF' : 'X', { bg, color: 'FFFFFFFF' })
         put(r, count(i), null, { bg })
       } else {
-        put(r, text(i), c.name, { bg: shade })
-        put(r, count(i), status === 'assigned' ? 1 : null, { bg: shade })
+        put(r, text(i), c.name, { bg: LIGHT })
+        put(r, count(i), status === 'assigned' ? 1 : null, { bg: LIGHT })
       }
     })
   }
@@ -137,7 +136,7 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
   return ws
 }
 
-// The sheet as rows of cells for drawing the picture, so it matches the Excel file exactly.
+// The sheet as rows of cells for drawing the picture, so it says the same as the Excel file.
 // A merged range becomes one cell with `span`; colours come back as '#RRGGBB'.
 export function sheetCells(ws) {
   const hex = (argb) => argb && `#${argb.slice(2)}`

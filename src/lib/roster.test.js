@@ -143,10 +143,13 @@ const bs = buildRosterSheet(new ExcelJS.Workbook(), withBuilds, coaches)
 const buildRow = bs.getColumn(2).values.indexOf('L2-9 New Gear Ratio')
 assert.ok(buildRow > 4 + tpb.slots.length, 'build listed below the times')
 assert.equal(bs.getCell(buildRow, 3).value, 3)
-// interns first, then part-timers, each in the order they came
+// only interns are listed under Coaches Available, but a part-timer still shows at the school they teach
 const abc = [['Ann', 'part-timer'], ['Ben', 'intern'], ['Cat', 'part-timer'], ['Dan', 'intern']].map(([name, employment_type], i) => ({ id: 900 + i, name, employment_type, active: true }))
 const order = buildRosterSheet(new ExcelJS.Workbook(), weeks[0], abc, [...coaches, ...abc]).getColumn(1).values
-assert.deepEqual(order.slice(order.indexOf('Coaches Available') + 1), ['Ben', 'Dan', 'Ann', 'Cat'])
+assert.deepEqual(order.slice(order.indexOf('Coaches Available') + 1), ['Ben', 'Dan'])
+const taught = structuredClone(weeks[0])
+taught.days[0].blocks[0].coaches = [{ id: 900, role: 'coach' }]
+assert.ok(buildRosterSheet(new ExcelJS.Workbook(), taught, abc, [...coaches, ...abc]).getColumn(2).values.includes('Ann'), 'a working part-timer is named at their school')
 console.log('export: all checks passed')
 
 // the picture is drawn from the same sheet: merged headers span, fills and bold carry over
