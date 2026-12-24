@@ -26,6 +26,7 @@ a week was sent and whether it changed since.
 ## Good to know
 
 - Only signed-in admins can send; `send.js` checks that itself, so Verify JWT stays off (see `supabase/config.toml`).
-- To move to another group: delete `TELEGRAM_CHAT_ID`, add the bot to the new group and repeat steps 4 to 7.
+- To move to another group: delete `TELEGRAM_CHAT_ID`, add the bot to the new group and repeat steps 4 to 7. Then connect
+  [coach-bot](../coach-bot/README.md) again (its step 4).
 - Any change to `send.js`, the message wording included, needs a redeploy (step 3). Pushing only updates the site.
 - "No answer from the sender" on the first try usually means the function isn't deployed yet.

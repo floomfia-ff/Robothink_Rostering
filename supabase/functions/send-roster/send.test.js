@@ -106,7 +106,7 @@ const setup = await call({ env: { TELEGRAM_CHAT_ID: undefined }, telegram: group
 assert.equal(setup.status, 503)
 assert.match(setup.error, /TELEGRAM_CHAT_ID.*-100777 \(RoboThink Roster\)/)
 assert.ok(!setup.error.includes('42'), 'private chats are not offered')
-assert.deepEqual(seen.map((s) => s.method), ['getUpdates'], 'nothing is sent while setting up')
+assert.deepEqual(seen.map((s) => s.method), ['deleteWebhook', 'getUpdates'], 'nothing is sent while setting up')
 assert.match((await call({ env: { TELEGRAM_CHAT_ID: undefined }, telegram: () => ({ ok: true, result: [] }) })).error, /\/start/)
 
 // Telegram says no, or can't be reached

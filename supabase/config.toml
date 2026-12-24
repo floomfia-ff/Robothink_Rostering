@@ -40,3 +40,7 @@ verify_jwt = false
 # only lets admins through, and the browser's preflight must get past the gateway.
 [functions.send-roster]
 verify_jwt = false
+
+# Called by Telegram, which can't sign in. bot.js checks the code Telegram sends along instead.
+[functions.coach-bot]
+verify_jwt = false

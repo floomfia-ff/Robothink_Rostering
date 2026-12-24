@@ -78,6 +78,7 @@ export async function handle(req, { env, fetch }) {
   const chat = env('TELEGRAM_CHAT_ID')
   if (!chat) {
     try {
+      await telegram('deleteWebhook') // while coach-bot is connected, getUpdates is refused; its README says to connect again
       const answer = await telegram('getUpdates')
       if (!answer.ok) return refused(answer)
       const groups = new Map()

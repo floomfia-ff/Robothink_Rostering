@@ -253,7 +253,8 @@ lesson blocks have `slots: []`, and saving still works.
 
 - **Travel times, later:** weekends and WCP / DV, measuring interns from WCP, schools by their nearest MRT, and
   matching over all schools for the lowest total travel (Auto-Generate is greedy, one school at a time).
-- **Coach mobile view (Dev 4).** Notifications are the "Send to coaches" button: a function of its own, `send-roster`.
+- **Coach mobile view (Dev 4).** Notifications are the "Send to coaches" button: a function of its own, `send-roster`. Coaches
+  ask the bot for their own week through `coach-bot`.
 - **Logins:** none, by design. The roster code is compiled into the site's JavaScript, so anyone with the
   site's link can use the roster and edit MRT stations, employment types and addresses. Accepted because
   the link is shared only with the supervisor and developers; if it spreads, change `ROSTER_CODE` and rebuild.

@@ -122,6 +122,7 @@ Browser  ◀──  "something changed" (Supabase Realtime, no data in it)  ─�
 | `src/lib/api.js` | Every call the page makes to the backend |
 | `src/lib/live.js` | Live updates: tells other open tabs that something was saved, and hears when they save |
 | `supabase/functions/roster/` | The Edge Function. Deploy steps and secrets are in its [README](supabase/functions/roster/README.md). Deploy **all** its files (`index.ts`, `logic.js`, `plan.js`, `recent.js`) together |
+| `supabase/functions/coach-bot/` | The bot's private replies: a coach sends `/week` or `/next` and gets their own days. Setup is in its [README](supabase/functions/coach-bot/README.md) |
 | `supabase/functions/roster/plan.js` | Reads the lesson plan sheet. Kept identical to the feedback site's `supabase/functions/_shared/lessonPlan.js`: copy a parser fix to both |
 | `supabase/functions/roster/recent.js` | Which weeks the first load builds in full (the last 8 and all future weeks) |
 | `.github/workflows/keep-awake.yml` | Pings the roster function every 5 minutes so the first load isn't slowed by a cold start |
