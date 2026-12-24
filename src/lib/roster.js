@@ -228,9 +228,17 @@ export function clearCoaches(week) {
 // "Start fresh" before Auto-Generate: takes off everyone it can put back. Shadows and OTHERS are placed by hand only.
 const refillable = (b, c) => b.kind !== 'other' && c.role !== 'shadow'
 export const hasCoaches = (week) => week.days.some((d) => d.blocks.some((b) => b.coaches.some((c) => refillable(b, c))))
+// A lesson marked `unread` keeps who it has: its students aren't known (the lesson plan couldn't be read, or the
+// preschool isn't on it), so Auto-Generate couldn't fill it again.
 export function startFresh(week) {
-  for (const d of week.days) for (const b of d.blocks) b.coaches = b.coaches.filter((c) => !refillable(b, c))
+  for (const d of week.days) for (const b of d.blocks) if (!b.unread) b.coaches = b.coaches.filter((c) => !refillable(b, c))
 }
+export const unreadWithCoaches = (week) =>
+  [...new Set(week.days.flatMap((d) => d.blocks.filter((b) => b.unread && b.coaches.length).map((b) => b.name)))]
+
+// A coach just added gets the same days the server would give them, on every week that is loaded.
+export const withCoach = (weeks, coach) => weeks.map((w) => (w.archived ? w
+  : { ...w, availability: { ...w.availability, [coach.id]: Array(7).fill(coach.employment_type === 'intern' ? 'available' : 'unavailable') } }))
 
 // "Copy from a week": `week` (a clone) gets `source`'s placements and roles instead of its own. Lessons match
 // by preschool, weekend programmes and OTHERS by name. Interns who are OFF / X that day are left out; part-timers
@@ -391,10 +399,14 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     const free = (k) => availability(week, c.id, k) === 'available'
     // a day at their fixed school counts as placed, so it never becomes their day off
     const fixedOn = (k) => fixed.some((r) => r.coach_id === c.id && getDay(week, k)?.blocks.some((b) => b.schoolId === r.school_id && requiredCoaches(b) > 0)) || !!centreFor(centre, c.id, k)
-    const placed = (k) => (placementOf(getDay(week, k), c.id) || fixedOn(k) ? 1 : 0)
+    const placed = (k) => {
+      const at = placementOf(getDay(week, k), c.id)
+      return at?.unread ? 2 : at || fixedOn(k) ? 1 : 0 // an unread lesson comes last: nobody could take their place there
+    }
     const pickOff = (a, b) => [a, b].sort((x, y) => placed(x) - placed(y) || offCount(x) - offCount(y))[0]
-    if (WEEKDAYS.every(free)) setAvailability(week, pickOff(...INTERN_WEEKDAY_OFF), c.id, 'off')
-    if (getDay(week, 'sat') && free('sat') && free('sun')) setAvailability(week, pickOff('sat', 'sun'), c.id, 'off')
+    const giveOff = (k) => placementOf(getDay(week, k), c.id)?.unread || setAvailability(week, k, c.id, 'off')
+    if (WEEKDAYS.every(free)) giveOff(pickOff(...INTERN_WEEKDAY_OFF))
+    if (getDay(week, 'sat') && free('sat') && free('sun')) giveOff(pickOff('sat', 'sun'))
   }
 
   // Coaches free on both weekend days and not yet placed on either get one day each, filling the
@@ -423,7 +435,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     const seen = new Set()
     for (const b of day.blocks) {
       b.coaches = b.coaches.filter((c) => {
-        const atWcp = !isWeekend(day.key) && b.kind === 'lesson' && centreFor(centre, c.id, day.key) // fixed at a centre: off the preschool
+        const atWcp = !isWeekend(day.key) && b.kind === 'lesson' && !b.unread && centreFor(centre, c.id, day.key) // fixed at a centre: off the preschool
         const ok = availability(week, c.id, day.key) === 'available' && !seen.has(c.id) && !atWcp
         seen.add(c.id)
         return ok

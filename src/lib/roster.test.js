@@ -463,6 +463,35 @@ assert.deepEqual([a1.coaches.map((c) => c.id), a2.coaches.map((c) => c.id)], [[f
   assert.equal(R.hasCoaches(wk), true)
   R.startFresh(wk)
   assert.equal(R.hasCoaches(wk), false, 'only Shadows and OTHERS left counts as empty')
+  // lessons whose students aren't known keep their coaches, because nothing could put them back
+  const lessons = (x) => x.days.flatMap((d) => d.blocks.filter((b) => b.kind === 'lesson').map((b) => [b.name, b.coaches.length]))
+  const blind = structuredClone(weeks[0])
+  blind.days.forEach((d) => d.blocks.forEach((b) => b.kind === 'lesson' && Object.assign(b, { unread: true, slots: [] })))
+  R.startFresh(blind)
+  assert.deepEqual(lessons(blind), lessons(weeks[0]), 'no lesson plan: every preschool keeps its coaches')
+  assert.ok(blind.days.slice(5).every((d) => d.blocks.every((b) => b.kind === 'other' || !b.coaches.some((c) => c.role !== 'shadow'))), 'weekend programmes are still cleared')
+  const one = structuredClone(weeks[0])
+  one.days[0].blocks.find((b) => b.name === 'MBR Dover').unread = true
+  R.startFresh(one)
+  assert.deepEqual(lessons(one).filter(([, n]) => n).map(([name]) => name), ['MBR Dover'], 'only the one not on the plan')
+  assert.deepEqual(R.unreadWithCoaches(one), ['MBR Dover'])
+  // ...and Auto-Generate leaves them alone after that, even for a day off it hands out or a centre rule
+  for (const c of coaches) if (c.employment_type === 'intern') blind.availability[c.id] = Array(7).fill('available')
+  const twice = blind.days[1].blocks.find((b) => b.kind === 'lesson').coaches.find((c) => coaches.find((x) => x.id === c.id).employment_type === 'intern')
+  blind.days[2].blocks.find((b) => b.kind === 'lesson').coaches.push({ ...twice, role: 'coach' }) // on both days a weekday off can fall on
+  const kept = lessons(blind)
+  R.autoFill(blind, coaches, {}, [{ kind: 'fixed_coach', coach_id: blind.days[0].blocks[0].coaches[0].id, base: 'WCP', days: ['mon'], active: true }])
+  assert.deepEqual(lessons(blind), kept, 'nobody taken off a lesson that could not be refilled')
+  // on an unread lesson on one of the two days only: the day off goes to the other
+  const half = structuredClone(weeks[0])
+  const [tue, wed] = [half.days[1], half.days[2]].map((d) => d.blocks.find((b) => b.kind === 'lesson'))
+  const intern = coaches.find((c) => c.active && c.employment_type === 'intern').id
+  for (const d of half.days) for (const b of d.blocks) b.coaches = b.coaches.filter((c) => c.id !== intern)
+  for (const b of [tue, wed]) b.coaches.push({ id: intern, role: 'coach' })
+  Object.assign(tue, { unread: true, slots: [] })
+  half.availability[intern] = Array(7).fill('available')
+  R.autoFill(half, coaches)
+  assert.deepEqual([half.availability[intern][1], half.availability[intern][2]], ['available', 'off'])
   assert.deepEqual(mon.coaches, [{ id: shadow, role: 'shadow' }], 'Shadow kept')
   assert.deepEqual(others(wk), othersBefore, 'OTHERS kept')
   assert.deepEqual(wk.availability, daysOff, 'days off kept')
@@ -739,3 +768,13 @@ console.log('centre rules: all checks passed')
 }
 console.log('copy from a week: all checks passed')
 
+
+// a coach added after the week was loaded has no days in it yet: changing one must not fail
+{
+  const wk = structuredClone(weeks[0])
+  const added = R.withCoach([{ archived: true, id: 'old' }, wk], { id: 77, employment_type: 'intern' })
+  assert.deepEqual(added[0], { archived: true, id: 'old' }, 'a week that is not loaded is left alone')
+  assert.ok(added[1].availability[77].every((x) => x === 'available') && !wk.availability[77], 'a new intern is in every day; the original is not touched')
+  assert.ok(R.withCoach([wk], { id: 78, employment_type: 'part-timer' })[0].availability[78].every((x) => x === 'unavailable'))
+  console.log('new coach: all checks passed')
+}

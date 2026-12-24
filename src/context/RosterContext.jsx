@@ -156,7 +156,8 @@ export function RosterProvider({ children }) {
   const coaches = roster.coaches.filter((c) => c.active)
 
   // Remembers the weeks as they are now, before an edit changes them. A new edit drops anything undone.
-  const remember = () => setHistory((h) => ({ past: [...h.past, roster.weeks].slice(-20), future: [] }))
+  // `latest`, not `roster`: an edit confirmed in a pop-up was started by an earlier render, whose weeks may be out of date.
+  const remember = () => setHistory((h) => ({ past: [...h.past, latest.current.weeks].slice(-20), future: [] }))
   // Puts back a remembered version; it then saves like any other edit.
   const travel = (from, to) => {
     const h = history
@@ -281,21 +282,31 @@ export function RosterProvider({ children }) {
     canRedo: !busy && history.future.length > 0,
     undo: () => travel('past', 'future'),
     redo: () => travel('future', 'past'),
-    updateVenue: (kind, id, patch) =>
-      editRoster((r) => Object.assign(r[kind === 'school' ? 'schools' : 'bases'].find((v) => v.id === id), patch)),
+    updateVenue: (kind, id, patch) => {
+      editRoster((r) => Object.assign(r[kind === 'school' ? 'schools' : 'bases'].find((v) => v.id === id), patch))
+      if (!('active' in patch)) return
+      // Which weeks a preschool is on is worked out by the server, so read the roster again once this is saved. An
+      // undo step from before would put its lessons back.
+      setHistory({ past: [], future: [] })
+      setStale(true)
+    },
     updateCoach: (id, patch) => editRoster((r) => Object.assign(r.coaches.find((c) => c.id === id), patch)),
     // Adding, which used to mean going to the feedback site. Both tables are shared, so a coach or preschool
     // added here shows up there too. `addCoach` above is a different thing - that puts a coach on a venue.
     createCoach: (fields) =>
       run('Adding coach', async () => {
         const coach = await api.createCoach(fields)
-        setRoster((r) => ({ ...r, coaches: [...r.coaches, coach] }))
+        setRoster((r) => ({ ...r, coaches: [...r.coaches, coach], weeks: R.withCoach(r.weeks, coach) }))
+        // the undo steps too, or going back to one would leave the coach without any days
+        const known = (steps) => steps.map((weeks) => R.withCoach(weeks, coach))
+        setHistory((h) => ({ past: known(h.past), future: known(h.future) }))
         say(`Added ${coach.name}`)
       }),
     createSchool: (fields) =>
       run('Adding preschool', async () => {
         const school = await api.createSchool(fields)
         setRoster((r) => ({ ...r, schools: [...r.schools, school] }))
+        setStale(true) // the server puts it on the weeks
         say(`Added ${school.name}`)
       }),
     // Applies to the week that was open when clicked, even if the admin switches weeks meanwhile.

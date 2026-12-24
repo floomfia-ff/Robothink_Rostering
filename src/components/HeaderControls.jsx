@@ -4,7 +4,7 @@ import { downloadXlsx, sheetCells, sheetFor } from '../lib/export.js'
 import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
-import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings } from '../lib/roster.js'
+import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, unreadWithCoaches } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
 import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
@@ -248,12 +248,22 @@ export default function HeaderControls() {
       return false
     }
   }
+  const unread = unreadWithCoaches(week)
   const askGenerate = () =>
     !hasCoaches(week)
       ? 'alt'
       : confirm({
           title: 'This week already has coaches',
-          body: 'Start fresh takes them off and fills the week again, including anyone you placed by hand. Days off, No Lesson, Shadows and OTHERS stay. Fill gaps only keeps everyone where they are. Undo puts the week back.',
+          body: (
+            <>
+              <p>Start fresh takes them off and fills the week again, including anyone you placed by hand. Days off, No Lesson, Shadows and OTHERS stay. Fill gaps only keeps everyone where they are. Undo puts the week back.</p>
+              {unread.length > 0 && (
+                <p className="mt-2 font-semibold text-red-700">
+                  {unread.length > 3 ? `${unread.length} preschools` : unread.join(', ')} will keep {unread.length === 1 ? 'its' : 'their'} coaches, because the lesson plan doesn&rsquo;t say how many students they have.
+                </p>
+              )}
+            </>
+          ),
           confirmLabel: 'Start fresh',
           altLabel: 'Fill gaps only',
         })

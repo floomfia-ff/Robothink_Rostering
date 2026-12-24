@@ -1,6 +1,7 @@
 import { useRoster } from '../context/RosterContext.jsx'
 import { blockStatus, countedCoaches } from '../lib/roster.js'
 import CoachChip, { useCoachDrop } from './CoachChip.jsx'
+import { useConfirm } from './ConfirmProvider.jsx'
 
 // Header colour per day column, like the spreadsheet.
 export const DAY_TONE = {
@@ -41,6 +42,12 @@ function VenueCell({ day, block }) {
   const status = blockStatus(block)
   const isLesson = block.kind === 'lesson'
   const drop = useCoachDrop(day.key, block.id)
+  const confirm = useConfirm()
+  // Both header buttons take the coaches off, so they ask first when there are any.
+  const freeing = async (title, confirmLabel, action) => {
+    const names = block.coaches.map((c) => coachById[c.id]?.name ?? 'Unknown coach').join(', ')
+    if (!names || (await confirm({ title, body: `This takes off ${names}. Undo brings them back.`, confirmLabel }))) action()
+  }
   const target = !block.noLesson && drop.valid
 
   return (
@@ -52,13 +59,15 @@ function VenueCell({ day, block }) {
     >
       <div className={`group/head relative flex items-center gap-1 px-2 py-1 text-sm font-semibold text-slate-800 ${DAY_TONE[day.key]}`}>
         <span className="flex-1 text-center leading-tight" title={block.name}>{block.name}{block.inactive && ' (inactive)'}</span>
-        <span className="absolute right-1 top-1 flex gap-0.5 opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 print:hidden">
+        {/* Shown on hover. While hidden they must not take taps: they lie over the end of the name. A finger can't hover, so
+            touch screens always show them, beside the name. */}
+        <span className="pointer-events-none absolute right-1 top-1 flex gap-0.5 opacity-0 group-hover/head:pointer-events-auto group-hover/head:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:static pointer-coarse:opacity-100 print:hidden">
           {isLesson && (
             <button
               type="button"
-              onClick={() => setNoLesson(day.key, block.id, !block.noLesson)}
+              onClick={() => freeing(`No lesson at ${block.name} on ${day.label}?`, 'No lesson', () => setNoLesson(day.key, block.id, !block.noLesson))}
               title={block.noLesson ? 'Lesson is back on' : 'Mark No Lesson (frees the coaches)'}
-              className="rounded bg-white/70 px-1 text-[10px] font-semibold text-slate-600 hover:bg-white hover:text-red-600"
+              className="rounded bg-white/70 px-1 text-[10px] font-semibold text-slate-600 hover:bg-white hover:text-red-600 pointer-coarse:px-2 pointer-coarse:py-2"
             >
               {block.noLesson ? 'Lesson on' : 'No lesson'}
             </button>
@@ -66,10 +75,10 @@ function VenueCell({ day, block }) {
           {!isLesson && (
           <button
             type="button"
-            onClick={() => removeBlock(day.key, block.id)}
+            onClick={() => freeing(`Remove ${block.name} from ${day.label}?`, 'Remove', () => removeBlock(day.key, block.id))}
             aria-label={`Remove ${block.name} from ${day.label}`}
             title="Remove from this day"
-            className="rounded bg-white/70 px-1 text-xs text-slate-500 hover:bg-white hover:text-red-600"
+            className="rounded bg-white/70 px-1 text-xs text-slate-500 hover:bg-white hover:text-red-600 pointer-coarse:px-3 pointer-coarse:py-2"
           >
             ×
           </button>

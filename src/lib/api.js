@@ -1,5 +1,5 @@
 // Every screen talks to the roster function only through these functions.
-import { isValidAddress } from './roster.js'
+import { isValidAddress, withCoach } from './roster.js'
 import { ping } from './live.js'
 import { accessToken } from './supabase.js'
 
@@ -163,7 +163,11 @@ const created = (list) => (row) => {
   baseline[list].push(structuredClone(row))
   return row
 }
-export const createCoach = (fields) => request('POST', '/coaches', fields).then(created('coaches'))
+export const createCoach = (fields) =>
+  request('POST', '/coaches', fields).then(created('coaches')).then((coach) => {
+    baseline.weeks = withCoach(baseline.weeks, coach) // as on screen, so it isn't saved as an edit of every week
+    return coach
+  })
 export const createSchool = (fields) => request('POST', '/schools', fields).then(created('schools'))
 
 // Rules tab: each change goes straight to the server (not through saveDraft).

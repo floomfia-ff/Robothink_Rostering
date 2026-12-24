@@ -49,6 +49,7 @@ If you need a different shape, tell the UI owner and update this file in the sam
 ```
 
 `address` is editable and must end in a 6-digit postal code, or be blank to clear it (stored as empty, returned as `null`). Everything else is read-only here.
+`removed_at` is when the school was removed (`null` while active). The database fills it in, whichever site removed it (`sql/12_school_removed_at.sql`).
 `class_day` (`MON`–`FRI`) decides which weekday the school's lesson appears on. On any other day, weekends included, the school also appears when the lesson plan sheet has a class for it on that date (an extra or moved class), or while its saved block there still has coaches.
 
 ### Base (weekend location)
@@ -131,7 +132,8 @@ Weekend OTHERS row: `{ "id": "...-sat-others", "kind": "other", "name": "OTHERS"
 | `slots[].builds` | Lessons only: `{ build, students }`, most students first. A double ("A & B") counts the child once in `students`. |
 | `noLesson` | Lesson cancelled that day; it has no coaches. Set by the admin, or by the server when the sheet has no children that date and the saved block has no coaches. |
 | `holiday` | `true` when `noLesson` came from the sheet. Never saved. A sheet holiday shows as No lesson unless the saved block has coaches (the admin turned No lesson off and assigned coaches). Turning No lesson on is saved. |
-| `inactive` | `true` on a lesson whose school was deactivated but that the published week already had. |
+| `inactive` | `true` on a lesson whose school was removed, on the weeks before `schools[].removed_at` that already had it (and on published ones). |
+| `unread` | `true` on a lesson whose school isn't on the lesson plan, or when the plan couldn't be read: its students aren't known. Never saved. |
 | `coaches[].id` | Number, matches `coaches[].id`. A coach deleted from the database is dropped from saved weeks on load. |
 | `coaches[].role` | `"lead"`, `"coach"` or `"shadow"`. |
 
@@ -156,7 +158,7 @@ A lesson stores only `schoolId`, `noLesson` and `coaches`. Weekend programme and
 **Not stored, worked out by the UI:** weekday WCP (available interns not at a venue), weekend WCP / DV rows
 (all coaches in that base's programmes), totals, and status colours.
 
-Inactive schools do not appear on draft weeks. A published week that already had the school keeps it.
+A removed school (`active: false`) is off the week it was removed in and every later one. An earlier week, or a published one, that already had the school keeps it.
 
 ---
 

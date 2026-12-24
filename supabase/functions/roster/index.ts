@@ -130,7 +130,7 @@ async function readSheet(schools: { id: number; name: string; active: boolean }[
 const getCoaches = async () =>
   ok(await db.from('coaches').select('id,name,active,mrt_station,employment_type,can_lead,coach_level').order('name'))
 const getSchools = async () =>
-  ok(await db.from('schools').select('id,name,brand,class_day,active,address,station').order('name'))
+  ok(await db.from('schools').select('id,name,brand,class_day,active,removed_at,address,station').order('name'))
 const getRules = async () =>
   ok(await db.from('roster_rules').select('id,kind,coach_id,school_id,base,days,value,active,note').order('id'))
 const getSaved = async (id: string) =>

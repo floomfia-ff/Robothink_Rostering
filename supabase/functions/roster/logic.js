@@ -96,8 +96,9 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
     const lessons = []
     for (const s of schools) {
       const old = savedDay?.blocks.find((b) => b.kind === 'lesson' && b.schoolId === s.id)
-      // an inactive school stays only on a published week that already had it
-      if (!s.active && !(saved?.status === 'published' && old)) continue
+      // A removed school stays on the weeks that had it before the one it was removed in, and on a published one. Later
+      // saved weeks may still hold it; going by the date means it doesn't return to them once they are past.
+      if (!s.active && !(old && (id < currentMonday(s.removed_at ? new Date(s.removed_at) : new Date()) || saved.status === 'published'))) continue
       const p = plan?.byId.get(s.id)
       const slots = p ? lessonSlots(p, date) : []
       const kept = keep(old?.coaches || [])
@@ -108,6 +109,7 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
       if (old?.noLesson) block.noLesson = true
       else if (p && !slots.length && !block.coaches.length) Object.assign(block, { noLesson: true, holiday: true }) // holiday: from the sheet, never stored; saved coaches mean the admin overrode it
       if (!s.active) block.inactive = true
+      if (!p) block.unread = true // not on the lesson plan, or it couldn't be read: no slots doesn't mean no students. Never stored.
       lessons.push(block)
     }
     day.blocks = [...lessons.sort((a, b) => a.name.localeCompare(b.name)), ...day.blocks]

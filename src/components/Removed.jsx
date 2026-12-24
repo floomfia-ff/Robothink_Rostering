@@ -31,7 +31,9 @@ export default function Removed({ list, noun, bringBack }) {
       {open && (
         <>
           <p className="mb-3 mt-3 text-sm text-slate-500">
-            Off every list and ignored by Auto-Generate, but still named in weeks that were already saved. Bring one back and it behaves as it did before.
+            {noun === 'coach'
+              ? 'Off every list and ignored by Auto-Generate, but still named in weeks that were already saved. Bring one back and it behaves as it did before.'
+              : 'Off this week and later ones, but still on past weeks. Bring one back and it returns to its lesson day; check its coaches, they may need placing again.'}
           </p>
           <ul className="flex flex-wrap gap-2">
             {list.map((item) => (

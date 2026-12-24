@@ -143,7 +143,7 @@ function VenueModal({ venue, onClose }) {
   const remove = async () => {
     const yes = await confirm({
       title: `Remove ${venue.name} from the roster?`,
-      body: 'It comes off the roster and Auto-Generate stops staffing it. Weeks already saved keep it. You can bring it back from "Removed preschools" on this page.',
+      body: 'It comes off this week and every later one, along with the coaches placed there. Past weeks keep it. Undo doesn\u2019t work for this, but you can bring it back from "Removed preschools" on this page.',
       confirmLabel: 'Remove preschool',
     })
     if (!yes) return

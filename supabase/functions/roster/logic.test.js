@@ -106,13 +106,27 @@ assert.deepEqual(L.buildWeek({ ...week1, id: '2026-11-09', plan: m, previous: sa
 const failed = L.buildWeek({ id: '2026-11-02', coaches, schools: dbSchools, plan: null, planError: 'boom', saved: null, previous: null })
 assert.deepEqual(failed.days[3].blocks.find((b) => b.schoolId === 5).slots, [])
 assert.equal(failed.days[3].blocks.find((b) => b.schoolId === 5).noLesson, undefined)
+assert.equal(at(failed, 'thu')[0].unread, true, 'students not known')
+assert.ok(!('unread' in at(merged, 'thu')[0]) && !JSON.stringify(L.toStored(failed)).includes('unread'), 'only then, and never stored')
 
-// inactive school: dropped from drafts, kept (marked) on published weeks
-const closed = dbSchools.map((s) => s.id === 5 ? { ...s, active: false } : s)
+// removed school: gone from the week it was removed in on, kept (marked) on earlier and published weeks that had it
+const removed = (at) => dbSchools.map((s) => s.id === 5 ? { ...s, active: false, removed_at: at } : s)
+const closed = removed('2026-11-04T04:00:00+00:00')
 assert.ok(!L.buildWeek({ id: '2026-11-02', coaches, schools: closed, plan: m, planError: null, saved: null, previous: null })
   .days[3].blocks.some((b) => b.schoolId === 5))
 assert.equal(L.buildWeek({ id: '2026-11-02', coaches, schools: closed, plan: m, planError: null, saved, previous: null })
   .days[3].blocks.find((b) => b.schoolId === 5).inactive, true)
+const draft = { ...saved, status: 'draft' }
+const seen = (when, extra = {}) => at(L.buildWeek({ ...week1, schools: removed(when), plan: m, saved: draft, ...extra }), 'thu')
+const past = L.buildWeek({ ...week1, schools: removed('2026-11-11T04:00:00+00:00'), plan: m, saved: draft })
+assert.deepEqual(at(past, 'thu')[0].coaches, [{ id: 1, role: 'lead' }], 'a past week keeps the school and who was there')
+assert.equal(at(past, 'thu')[0].inactive, true)
+assert.deepEqual(at(L.buildWeek({ ...week1, schools: dbSchools, plan: m, saved: { ...draft, data: L.toStored(past) } }), 'thu')[0].coaches, [{ id: 1, role: 'lead' }], 'saving that week and bringing the school back loses nobody')
+assert.deepEqual(seen('2026-11-04T04:00:00+00:00'), [], 'the week it was removed in: gone, however long ago that is')
+assert.deepEqual(seen('2026-10-28T04:00:00+00:00'), [], 'a later week: gone')
+assert.equal(seen('2026-11-08T15:59:00+00:00').length, 0, 'Sunday night in Singapore is still that week')
+assert.equal(seen('2026-11-08T16:01:00+00:00').length, 1, 'Monday in Singapore is the next one')
+assert.deepEqual(seen('2026-11-11T04:00:00+00:00', { saved: null }), [], 'a past week that never had it does not gain it')
 
 // privacy: no child's name anywhere in a built week
 for (const name of ['Secret Child A', 'Secret Child B', 'Secret Child C']) {
