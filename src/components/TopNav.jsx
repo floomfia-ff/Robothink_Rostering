@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Calendar, ClipboardCheck, MapPin, Message, Rules, Users } from './coachIcons.jsx'
 
-// The site's top bar, in the style of the feedback site's admin dashboard: the logo and name, centred, with the
-// links to the other two sites in a sticky frosted header, then the section tabs with a blue pill that slides to the current one.
+// The site's top bar, in the style of the feedback site's admin dashboard: the logo and name, with the links
+// to the other two sites, in a sticky frosted header, then the section tabs, centred, with a blue pill that slides to the current one.
 const TABS = [
   ['roster', 'Weekly Roster', Calendar],
   ['profiles', 'Coach Profiles', Users],
@@ -41,17 +41,16 @@ export default function TopNav({ tab, setTab }) {
   return (
     <>
       <header className="rt-header print:hidden">
-        <div className={`${WIDTH} grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 py-2`}>
-          {/* the middle of three columns, so it stays centred whatever the links on the right take up */}
-          <div className="col-start-2 flex cursor-default items-center gap-2.5 select-none">
+        <div className={`${WIDTH} flex items-center justify-between gap-2.5 py-2`}>
+          <div className="flex cursor-default items-center gap-2.5 select-none">
             <img src="/robothink-logo.png" alt="RoboThink" className="h-8 w-auto shrink-0 sm:h-9" />
             <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-black sm:text-base">Roster Admin</span>
           </div>
-          <div className="flex items-center gap-2 justify-self-end sm:gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {SITES.map(([label, url, Icon]) => (
               <a key={url} href={url} aria-label={label} title={label} className="rt-key flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600">
                 <Icon className="h-3.5 w-3.5" />
-                {/* icon only on a phone, where the words would push the name off centre */}
+                {/* icon only on a phone, where the words would not fit beside the name */}
                 <span className="hidden sm:inline">{label}</span>
               </a>
             ))}
