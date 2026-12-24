@@ -111,3 +111,12 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 @media (width < 48rem) {
   input, select, textarea { font-size: 16px; }
 }
+
+/* An iPhone draws a typed password with "●", which Figtree doesn't have, so it came out huge in another font. This tiny
+   font has only that character, at the size of Figtree's own dot. */
+@font-face {
+  font-family: 'Password Dot';
+  src: url(data:font/woff;base64,d09GRgABAAAAAAJ0AAoAAAAAApgAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABPUy8yAAABZAAAAC0AAABgi3ZpsmNtYXAAAAGcAAAAKgAAADQADCYiZ2x5ZgAAAdAAAAA2AAAAOmp/euBoZWFkAAAA9AAAADYAAAA2L58yFmhoZWEAAAEsAAAAIAAAACQFnAFnaG10eAAAAZQAAAAGAAAABgJgAABsb2NhAAAByAAAAAYAAAAGAB0AAG1heHAAAAFMAAAAFgAAACAABAASbmFtZQAAAggAAABeAAAAb8lNgTFwb3N0AAACaAAAAAwAAAAgAAMAAAABAAAAAQAAt3sdeF8PPPUAAwPoAAAAAOdSd4IAAAAA51J3ggB9AKQBZwGOAAAAAwACAAAAAAAAeJxjYGRgYN72n42BgfExQy1DDWM6A1AEBTACAGi4BAd4nGNgZGBgYGIQYADRIBYaAAACPgAXAAB4nGNgZnzMOIGBlYGFgSigAGfZAwEDg+p51fPM2/6zMTAwb2P4hakYAD6OCBcAAAAB4wAAAH0AAHicY2BgYGJgYGAGYhEgyQimWRgUgDQLEAL5quf//4eQt4zA8gwAYWsHUAAAAAAAAAAdAAB4nGNgZKhlWMKYztjHwM/AwCjCzqaspK5mamJuZmwkLsaYrqRsYKCsBCEZJeFMJWUGAPeYCD8AAHicLYk9CoAwGENftSCCuLg4urt7Ag9QvEHB0qVQ6A9e369iAuElATQHiibF9GVTxyCtR+lRlpXl546Z3dicn5ju7Yzlcr4GmzBYsvghkrjZOIUKFw5PJcifXjeVD8AAAHicY2BmwAsAAH0ABA==) format('woff');
+  unicode-range: U+25CF;
+}
+input[type='password'] { font-family: 'Figtree', 'Password Dot', sans-serif; }
