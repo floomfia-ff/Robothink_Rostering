@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Calendar, ClipboardCheck, MapPin, Message, Rules, Users } from './coachIcons.jsx'
 
-// The site's top bar, in the style of the feedback site's admin dashboard: the logo and name, with the links
-// to the other two sites, in a sticky frosted header, then the section tabs, centred, with a blue pill that slides to the current one.
+// The site's top bar, in the style of the feedback site's admin dashboard. One sticky frosted row: the logo and
+// name on the left, the section tabs in the middle with a blue pill that slides to the current one, and the
+// links to the other two sites on the right. On a phone the tabs drop to a row of their own.
 const TABS = [
   ['roster', 'Weekly Roster', Calendar],
   ['profiles', 'Coach Profiles', Users],
@@ -15,7 +16,6 @@ const SITES = [
   ['Attendance', 'https://robothink-attendance.vercel.app/admin', ClipboardCheck],
   ['Feedback', 'https://robothink-student-feedback.vercel.app', Message],
 ]
-const WIDTH = 'mx-auto max-w-[1700px] px-4'
 
 export default function TopNav({ tab, setTab }) {
   const nav = useRef(null)
@@ -39,44 +39,39 @@ export default function TopNav({ tab, setTab }) {
   }, [tab])
 
   return (
-    <>
-      <header className="rt-header print:hidden">
-        <div className={`${WIDTH} flex items-center justify-between gap-2.5 py-2`}>
-          <div className="flex cursor-default items-center gap-2.5 select-none">
-            <img src="/robothink-logo.png" alt="RoboThink" className="h-8 w-auto shrink-0 sm:h-9" />
-            <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-black sm:text-base">Roster Admin</span>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {SITES.map(([label, url, Icon]) => (
-              <a key={url} href={url} aria-label={label} title={label} className="rt-key flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600">
-                <Icon className="h-3.5 w-3.5" />
-                {/* icon only on a phone, where the words would not fit beside the name */}
-                <span className="hidden sm:inline">{label}</span>
-              </a>
-            ))}
-          </div>
+    <header className="rt-header border-b border-slate-200 max-md:static! print:hidden">
+      <div className="mx-auto flex max-w-[1700px] flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-4 max-md:pt-2 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <div className="flex w-max cursor-default items-center gap-2.5 select-none">
+          <img src="/robothink-logo.png" alt="RoboThink" className="h-8 w-auto shrink-0 sm:h-9" />
+          <span className="whitespace-nowrap text-sm font-extrabold tracking-tight text-black sm:text-base">Roster Admin</span>
         </div>
-      </header>
 
-      <div className="border-b border-slate-200 bg-white print:hidden">
-        <div className={WIDTH}>
-          <nav ref={nav} aria-label="Sections" className="relative flex justify-center gap-1 py-1.5">
-            {pill && <span aria-hidden="true" className="rt-tab-pill" style={{ left: pill.left, width: pill.width, transition: pill.slide ? undefined : 'none' }} />}
-            {TABS.map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                aria-current={tab === key ? 'page' : undefined}
-                onClick={() => setTab(key)}
-                className={`rt-tab flex flex-1 cursor-pointer flex-col items-center gap-1 whitespace-nowrap px-1 py-2 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 sm:min-w-28 sm:flex-none sm:text-xs ${tab === key ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
-              >
-                <Icon key={tab === key ? 'on' : 'off'} className={`h-4.5 w-4.5 shrink-0 ${tab === key ? 'rt-flip' : ''}`} />
-                {label}
-              </button>
-            ))}
-          </nav>
+        <nav ref={nav} aria-label="Sections" className="relative flex justify-center gap-1 py-1.5 max-md:order-last max-md:w-full">
+          {pill && <span aria-hidden="true" className="rt-tab-pill" style={{ left: pill.left, width: pill.width, transition: pill.slide ? undefined : 'none' }} />}
+          {TABS.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              aria-current={tab === key ? 'page' : undefined}
+              onClick={() => setTab(key)}
+              className={`rt-tab flex flex-1 cursor-pointer flex-col items-center gap-1 whitespace-nowrap px-1 py-2 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 sm:min-w-24 sm:flex-none sm:text-xs lg:min-w-28 ${tab === key ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
+            >
+              <Icon key={tab === key ? 'on' : 'off'} className={`h-4.5 w-4.5 shrink-0 ${tab === key ? 'rt-flip' : ''}`} />
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2 justify-self-end sm:gap-2.5">
+          {SITES.map(([label, url, Icon]) => (
+            <a key={url} href={url} aria-label={label} title={label} className="rt-key flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600">
+              <Icon className="h-3.5 w-3.5" />
+              {/* icon only where the words would not fit: a phone, and a narrow window with everything in one row */}
+              <span className="hidden sm:inline md:hidden lg:inline">{label}</span>
+            </a>
+          ))}
         </div>
       </div>
-    </>
+    </header>
   )
 }
