@@ -2,6 +2,9 @@
 
 Status: approved 23 December 2026 ("Yes, PDF only"). Built in the same session.
 
+Changed 24 December 2026: it is sent as a photo, not a PDF, so coaches see it in the chat without opening a file.
+The PDF wrapper (`src/lib/pdf.js`) is gone. Everything else below still holds.
+
 ## Why
 
 Coaches get the week's roster by hand today. One button should post it to their Telegram group, and post it again when

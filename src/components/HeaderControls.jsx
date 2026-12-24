@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
 import { downloadXlsx, sheetCells, sheetFor } from '../lib/export.js'
-import { jpegPdf } from '../lib/pdf.js'
 import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
@@ -57,11 +56,11 @@ function PopMenu({ trigger, className, align = 'right-0', width = 'w-48', childr
 }
 
 // The week as a picture drawn from the same sheet as the Excel export, so the two always match.
-async function rosterCanvas(week, coaches, everyone) {
+async function rosterPicture(week, coaches, everyone) {
   const ws = await sheetFor(week, coaches, everyone)
   const widths = ws.columns.map((c) => Math.round((c.width ?? 9) * 7))
   const table = document.createElement('table')
-  table.style.cssText = `width:${widths.reduce((a, b) => a + b)}px;border-collapse:collapse;table-layout:fixed;background:#fff;color:#000;font:13px Calibri,Arial,sans-serif`
+  table.style.cssText = `width:${widths.reduce((a, b) => a + b)}px;border-collapse:collapse;table-layout:fixed;background:#fff;color:#000;font:14px Figtree,Calibri,Arial,sans-serif`
   table.innerHTML = `<colgroup>${widths.map((w) => `<col style="width:${w}px">`).join('')}</colgroup>`
   for (const row of sheetCells(ws)) {
     const tr = table.insertRow()
@@ -86,22 +85,13 @@ async function rosterCanvas(week, coaches, everyone) {
     // browser caches it after the first use. Measured at 12 kB (4.7 kB gzipped)
     // off the main bundle - the audit's "~40%" was wrong; exceljs is the big one
     // and it was already split.
-    const { toCanvas } = await import('html-to-image')
-    return await toCanvas(table, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true })
+    const { toBlob } = await import('html-to-image')
+    const png = await toBlob(table, { pixelRatio: 2, backgroundColor: '#ffffff' })
+    if (!png) throw new Error("The browser couldn't draw the roster.")
+    return png
   } finally {
     holder.remove()
   }
-}
-
-const toImage = (canvas, type, quality) =>
-  new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser couldn't draw the roster."))), type, quality))
-
-const rosterPicture = async (...week) => toImage(await rosterCanvas(...week), 'image/png')
-
-async function rosterPdf(...week) {
-  const canvas = await rosterCanvas(...week)
-  const jpeg = await toImage(canvas, 'image/jpeg', 0.92)
-  return new Blob([jpegPdf(new Uint8Array(await jpeg.arrayBuffer()), canvas.width, canvas.height)], { type: 'application/pdf' })
 }
 
 // Coaches as name chips, interns then part-timers; the one being highlighted is amber.
@@ -226,7 +216,7 @@ export default function HeaderControls() {
       icon: <Send className="h-5 w-5" />,
       body: (
         <>
-          <p>The roster goes to the Telegram group as a PDF. Pick update if you already sent this week, so coaches know to use the new one.</p>
+          <p>The roster goes to the Telegram group as a picture. Pick update if you already sent this week, so coaches know to use the new one.</p>
           {planError && <p className="mt-2 font-semibold text-red-700">The lesson plan couldn&rsquo;t be read, so lesson times and student numbers will be missing.</p>}
         </>
       ),
@@ -236,7 +226,7 @@ export default function HeaderControls() {
   }
   const send = async (answer) => {
     try {
-      await sendRoster(await rosterPdf(week, coaches, everyone), week.label, answer === 'alt')
+      await sendRoster(await rosterPicture(week, coaches, everyone), week.label, answer === 'alt')
     } catch (e) {
       setSendError(e.message || "Couldn't send the roster.")
       return false

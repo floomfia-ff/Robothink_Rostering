@@ -52,7 +52,7 @@ weekends. This site is where the admin builds that weekly roster:
 5. **Check the warnings pill.** It lists things like an intern without the right days off, a Lead who isn't a
    Lead Coach, a fixed coach who couldn't be placed, or a school over the max. Warnings never block you.
 6. **Share it.** **Export → Copy Picture** puts an image on the clipboard (paste it straight into WhatsApp);
-   **Export → Export to Excel** downloads the sheet. **Send to coaches** posts it as a PDF to the Telegram group
+   **Export → Export to Excel** downloads the sheet. **Send to coaches** posts it as a picture to the Telegram group
    (set up once, see [send-roster](supabase/functions/send-roster/README.md)).
 
 Made a mistake? **Clear coaches** empties the week (days off stay; **Undo** brings the coaches back). **Delete Week**

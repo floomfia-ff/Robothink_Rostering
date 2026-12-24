@@ -1,10 +1,11 @@
-// Posts the roster PDF to the coaches' Telegram group. Plain web APIs only, so `npm test` can run it with a pretend
+// Posts the roster picture to the coaches' Telegram group. Plain web APIs only, so `npm test` can run it with a pretend
 // Telegram; index.ts plugs in the real one.
 //
 // The bot token is part of every Telegram address. Never log or return an address, or an error that may quote one.
 
 const ALLOWED_ORIGINS = ['https://robothink-rostering.vercel.app', 'http://localhost:5173']
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 10 * 1024 * 1024 // Telegram's own limit for a photo
+const isPng = async (file) => (await file.slice(0, 8).text()).endsWith('PNG\r\n\x1a\n')
 const LABEL = /^\d{1,2}-[A-Z][a-z]{2} to \d{1,2}-[A-Z][a-z]{2}$/ // "21-Dec to 27-Dec", as the site writes a week
 
 const message = (label, update) =>
@@ -44,8 +45,8 @@ export async function handle(req, { env, fetch }) {
   const file = form?.get('file')
   const label = form?.get('label')
   if (typeof label !== 'string' || !LABEL.test(label)) return fail('The week is missing or in an unexpected format.', 400)
-  if (!(file instanceof Blob) || file.size > MAX_BYTES || (await file.slice(0, 5).text()) !== '%PDF-') {
-    return fail('The roster must be a PDF of up to 10 MB.', 400)
+  if (!(file instanceof Blob) || file.size > MAX_BYTES || !(await isPng(file))) {
+    return fail('The roster must be a PNG picture of up to 10 MB.', 400)
   }
 
   const bot = env('TELEGRAM_BOT_TOKEN')
@@ -80,9 +81,9 @@ export async function handle(req, { env, fetch }) {
   body.append('chat_id', chat)
   body.append('caption', message(label, form.get('update') === 'true'))
   body.append('parse_mode', 'HTML')
-  body.append('document', file, `Roster ${label}.pdf`)
+  body.append('photo', file, `Roster ${label}.png`) // a photo shows in the chat; a document has to be opened
   try {
-    const answer = await telegram('sendDocument', body)
+    const answer = await telegram('sendPhoto', body)
     return answer.ok ? reply({ sent: true }) : refused(answer)
   } catch {
     return fail("Telegram didn't answer. It may still have arrived, so check the group before sending again.", 502)

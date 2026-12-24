@@ -4,10 +4,11 @@ import { handle } from './send.js'
 
 const TOKEN = '123:SECRET'
 const settings = { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'service', TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_CHAT_ID: '-100555' }
-const pdf = (size = 50) => new Blob(['%PDF-1.4', 'x'.repeat(size)], { type: 'application/pdf' })
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const png = (size = 50) => new Blob([PNG, 'x'.repeat(size)], { type: 'image/png' })
 const form = (fields = {}) => {
   const f = new FormData()
-  for (const [k, v] of Object.entries({ file: pdf(), label: '21-Dec to 27-Dec', update: 'false', ...fields })) if (v !== null) f.append(k, v)
+  for (const [k, v] of Object.entries({ file: png(), label: '21-Dec to 27-Dec', update: 'false', ...fields })) if (v !== null) f.append(k, v)
   return f
 }
 const seen = []
@@ -50,15 +51,15 @@ assert.equal((await call({ headers: { origin: 'https://evil.test' } })).headers.
 // a normal send
 assert.equal((await call()).status, 200)
 assert.equal(seen.length, 1)
-assert.equal(seen[0].method, 'sendDocument')
+assert.equal(seen[0].method, 'sendPhoto', 'a photo shows in the chat; a document has to be opened')
 assert.equal(seen[0].body.get('chat_id'), '-100555')
 assert.equal(seen[0].body.get('caption'), '📅 <b>Roster for 21-Dec to 27-Dec</b>\n* Lead Coach, # Shadow')
-assert.equal(seen[0].body.get('document').name, 'Roster 21-Dec to 27-Dec.pdf')
+assert.equal(seen[0].body.get('photo').name, 'Roster 21-Dec to 27-Dec.png')
 await call({ body: form({ update: 'true' }) })
 assert.equal(seen[0].body.get('caption'), '🔄 <b>Updated roster for 21-Dec to 27-Dec</b>\nPlease use this one instead of the last.\n* Lead Coach, # Shadow')
 
 // the page can't make the bot say or send anything else
-for (const bad of [{ label: 'Free crypto <a href="x">' }, { label: null }, { file: null }, { file: 'text' }, { file: new Blob(['hello'], { type: 'application/pdf' }) }, { file: pdf(10 * 1024 * 1024) }]) {
+for (const bad of [{ label: 'Free crypto <a href="x">' }, { label: null }, { file: null }, { file: 'text' }, { file: new Blob(['hello'], { type: 'image/png' }) }, { file: new Blob(['%PDF-1.4']) }, { file: png(10 * 1024 * 1024) }]) {
   assert.equal((await call({ body: form(bad) })).status, 400, JSON.stringify(Object.keys(bad)))
   assert.equal(seen.length, 0)
 }

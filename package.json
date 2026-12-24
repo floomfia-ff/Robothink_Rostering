@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node src/lib/roster.test.js && node src/lib/api.test.js && node src/lib/pdf.test.js && node supabase/functions/send-roster/send.test.js && node supabase/functions/roster/plan.test.js && node supabase/functions/roster/logic.test.js && node supabase/functions/roster/recent.test.js"
+    "test": "node src/lib/roster.test.js && node src/lib/api.test.js && node supabase/functions/send-roster/send.test.js && node supabase/functions/roster/plan.test.js && node supabase/functions/roster/logic.test.js && node supabase/functions/roster/recent.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.1",

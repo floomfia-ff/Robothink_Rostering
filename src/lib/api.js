@@ -77,10 +77,10 @@ export async function restoreWeek(id) {
   return openArchivedWeek(id)
 }
 
-// Posts the week's PDF to the coaches' Telegram group. A function of its own, so the roster one never holds the bot token.
-export async function sendRoster(pdf, label, update) {
+// Posts the week's picture to the coaches' Telegram group. A function of its own, so the roster one never holds the bot token.
+export async function sendRoster(picture, label, update) {
   const body = new FormData()
-  body.append('file', pdf, 'roster.pdf')
+  body.append('file', picture, 'roster.png')
   body.append('label', label)
   body.append('update', String(update))
   const token = await accessToken()

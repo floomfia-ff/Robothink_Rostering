@@ -6,9 +6,10 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Roster Admin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- crossorigin: without it the roster picture can't read this stylesheet, and quietly comes out in Calibri -->
+    <link crossorigin href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-slate-100 text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
     <div id="root"></div>
