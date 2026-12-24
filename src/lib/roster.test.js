@@ -785,8 +785,8 @@ console.log('copy from a week: all checks passed')
   const block = wk.days[0].blocks[0]
   const all = R.coachChoices(wk, 'mon', block, coaches)
   assert.ok(all.every((c) => !block.coaches.some((x) => x.id === c.coach.id)), 'nobody who is already there')
-  const group = (c) => (c.day.status === 'off' || c.day.status === 'unavailable' ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
-  assert.deepEqual(all.map(group), all.map(group).toSorted(), 'ready, then elsewhere, then away')
+  const group = (c) => (c.blocked ? 3 : c.comesIn ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
+  assert.deepEqual(all.map(group), all.map(group).toSorted(), 'ready, then elsewhere, then X part-timers, then away')
   const ready = all.filter((c) => !group(c)).map((c) => c.coach.id)
   assert.ok(ready.length > 1)
   const travel = { [ready.at(-1)]: { [block.schoolId]: 5 } }
@@ -832,4 +832,35 @@ console.log('copy from a week: all checks passed')
   R.autoFill(full, coaches)
   assert.deepEqual(R.staffWarnings(full, coaches), [])
   console.log('staffing warnings: all checks passed')
+}
+
+// an X part-timer can be picked in one go; anyone OFF, or an intern who is X, can't
+{
+  const wk = structuredClone(weeks[0])
+  const block = wk.days[0].blocks[0]
+  const part = coaches.find((c) => c.employment_type !== 'intern' && R.availability(wk, c.id, 'mon') === 'unavailable')
+  const intern = coaches.find((c) => c.employment_type === 'intern' && !block.coaches.some((x) => x.id === c.id))
+  const choice = (id) => R.coachChoices(wk, 'mon', block, coaches).find((c) => c.coach.id === id)
+  assert.deepEqual([choice(part.id).comesIn, choice(part.id).blocked], [true, false])
+  R.setAvailability(wk, 'mon', intern.id, 'unavailable')
+  assert.deepEqual([choice(intern.id).comesIn, choice(intern.id).blocked], [false, true])
+  const tue = R.availability(wk, part.id, 'tue')
+  R.addCoach(wk, 'mon', block.id, part.id)
+  assert.deepEqual(R.coachDay(wk, 'mon', part), { status: 'assigned', where: block.name })
+  assert.equal(R.availability(wk, part.id, 'tue'), tue, 'only that day')
+  // swapped in for someone instead
+  R.setAvailability(wk, 'mon', part.id, 'unavailable')
+  const out = block.coaches[0].id
+  R.assignCoach(wk, 'mon', block.id, 0, part.id)
+  assert.deepEqual([R.coachDay(wk, 'mon', part).where, R.placementOf(wk.days[0], out)], [block.name, undefined])
+  R.setAvailability(wk, 'mon', part.id, 'off')
+  assert.equal(choice(part.id).blocked, true, 'OFF stays blocked')
+  const source = structuredClone(weeks[0])
+  R.addCoach(source, 'mon', source.days[0].blocks[0].id, part.id)
+  assert.ok(R.copyPlacements(structuredClone(wk), source, coaches).skipped.includes(`${part.name} (MON)`), 'and is left out of a copied week')
+  delete wk.availability[part.id] // never seen in this week
+  assert.equal(choice(part.id).comesIn, true)
+  R.addCoach(wk, 'mon', wk.days[0].blocks[1].id, part.id)
+  assert.deepEqual(wk.availability[part.id], ['available', ...Array(6).fill('unavailable')])
+  console.log('part-timers in one go: all checks passed')
 }

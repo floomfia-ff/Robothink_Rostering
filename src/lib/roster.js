@@ -104,15 +104,21 @@ export function coachDay(week, dayKey, coach) {
   return { status: 'free' }
 }
 
-// Everyone who could join `block` that day: free or at WCP first, then coaches at other venues, then OFF / X. For a
-// lesson, the nearest first within each; `minutes` is the travel time, missing when unknown.
+// Everyone who could join `block` that day: free or at WCP first, then coaches at other venues, then part-timers who are
+// X, then those who can't come (`blocked`). A part-timer is X until someone books them, so picking one is what makes them
+// available (`comesIn`); an intern's X carries into later weeks, so that is changed on its own. For a lesson, the nearest
+// first within each; `minutes` is the travel time, missing when unknown.
 export function coachChoices(week, dayKey, block, coaches, travelTimes = {}) {
-  const order = (s) => (s.status === 'free' || s.where === 'WCP' ? 0 : s.status === 'assigned' ? 1 : 2)
+  const order = (c) => (c.blocked ? 3 : c.comesIn ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
   const far = (c) => c.minutes ?? Infinity
   return coaches
     .filter((c) => !block.coaches.some((x) => x.id === c.id))
-    .map((coach) => ({ coach, day: coachDay(week, dayKey, coach), minutes: block.kind === 'lesson' ? travelTimes[coach.id]?.[block.schoolId] : undefined }))
-    .sort((a, b) => order(a.day) - order(b.day) || (far(a) === far(b) ? 0 : far(a) - far(b)))
+    .map((coach) => {
+      const day = coachDay(week, dayKey, coach)
+      const comesIn = day.status === 'unavailable' && coach.employment_type !== 'intern'
+      return { coach, day, comesIn, blocked: day.status === 'off' || (day.status === 'unavailable' && !comesIn), minutes: block.kind === 'lesson' ? travelTimes[coach.id]?.[block.schoolId] : undefined }
+    })
+    .sort((a, b) => order(a) - order(b) || (far(a) === far(b) ? 0 : far(a) - far(b)))
 }
 
 // Coach Profiles level, weakest first. Coaches saved before levels existed fall back to the old Lead Coach toggle.
@@ -303,7 +309,7 @@ export function copyPlacements(week, source, coaches) {
         const coach = byId[c.id]
         if (!coach || seen.has(c.id)) continue
         if (availability(week, c.id, day.key) !== 'available') {
-          if (coach.employment_type === 'intern') {
+          if (coach.employment_type === 'intern' || availability(week, c.id, day.key) === 'off') {
             skipped.push(`${coach.name} (${day.label})`)
             continue
           }
@@ -336,6 +342,12 @@ function findSlot(day, coachId) {
   return null
 }
 
+// Whoever is placed on a day is in that day: an X part-timer becomes available by being picked.
+const comeIn = (week, dayKey, coachId) => {
+  week.availability[coachId] ??= Array(week.days.length).fill('unavailable')
+  week.availability[coachId][dayIndex(week, dayKey)] = 'available'
+}
+
 // Put newId into this position. If newId is placed elsewhere that day, the two coaches trade places.
 // Roles stay with the position, so a Lead slot stays a Lead slot.
 export function assignCoach(week, dayKey, blockId, index, newId) {
@@ -345,6 +357,7 @@ export function assignCoach(week, dayKey, blockId, index, newId) {
   const other = findSlot(day, newId)
   if (other) other.block.coaches[other.index].id = oldId
   block.coaches[index].id = newId
+  comeIn(week, dayKey, newId)
 }
 
 export function addCoach(week, dayKey, blockId, coachId) {
@@ -354,6 +367,7 @@ export function addCoach(week, dayKey, blockId, coachId) {
   const block = day.blocks.find((b) => b.id === blockId)
   const lead = needsLead(block) && !block.coaches.some((c) => c.role === 'lead')
   block.coaches.push({ id: coachId, role: lead ? 'lead' : 'coach' })
+  comeIn(week, dayKey, coachId)
 }
 
 // Drag-and-drop: move a coach to another block on the same day (null = off the venue, back to base).

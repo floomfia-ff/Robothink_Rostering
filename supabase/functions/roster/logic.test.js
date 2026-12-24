@@ -260,3 +260,15 @@ assert.equal(L.buildWeek({ id: '2026-11-02', coaches, schools: dbSchools, plan: 
   saved: { ...saved, updated_at: '2026-11-18T09:00:00Z' }, previous: null }).updatedAt, '2026-11-18T09:00:00Z')
 
 console.log('logic ok')
+
+// a part-timer's day off survives saving and loading, on that week only; being placed that day wins
+{
+  const base = { coaches: [{ id: 2, name: 'Pat', active: true, employment_type: 'part-timer' }], schools: [], plan: null, planError: null, previous: null }
+  const wk = L.buildWeek({ ...base, id: '2026-11-23', saved: null })
+  wk.availability['2'] = ['off', 'available', 'unavailable', 'off', 'off', 'off', 'off']
+  wk.days[5].blocks[0].coaches = [{ id: 2, role: 'coach' }]
+  const saved = { id: wk.id, status: 'draft', changed_since_publish: false, updated_at: null, data: structuredClone(L.toStored(wk)) }
+  assert.deepEqual(L.buildWeek({ ...base, id: wk.id, saved }).availability['2'], ['off', 'unavailable', 'unavailable', 'off', 'off', 'available', 'off'])
+  assert.deepEqual(L.buildWeek({ ...base, id: '2026-11-30', saved: null, previous: saved }).availability['2'], Array(7).fill('unavailable'), 'not carried into the next week')
+  console.log("part-timer's day off: all checks passed")
+}

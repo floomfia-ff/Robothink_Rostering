@@ -106,10 +106,10 @@ export default function CoachSwapModal() {
         <div className="overflow-y-auto px-5 py-3">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{current ? 'Replace with' : 'Choose coach'}</h3>
           <ul className="space-y-1">
-            {candidates.map(({ coach, day: s, minutes }) => {
-              const blocked = s.status === 'off' || s.status === 'unavailable'
+            {candidates.map(({ coach, day: s, minutes, blocked, comesIn }) => {
               const note = blocked
                 ? s.status === 'off' ? 'Requested off' : 'Unavailable'
+                : comesIn ? 'X — will be made available'
                 : s.status === 'free' ? 'Free'
                 : s.where === 'WCP' ? 'At WCP'
                 : `At ${s.where} — ${current ? 'will swap' : 'will move'}`
@@ -129,7 +129,7 @@ export default function CoachSwapModal() {
                         </span>
                       )}
                     </span>
-                    <span className={`text-xs ${blocked ? 'text-slate-500' : s.where && s.where !== 'WCP' ? 'text-amber-700' : 'text-emerald-700'}`}>{note}</span>
+                    <span className={`text-xs ${blocked ? 'text-slate-500' : comesIn || (s.where && s.where !== 'WCP') ? 'text-amber-700' : 'text-emerald-700'}`}>{note}</span>
                   </button>
                 </li>
               )

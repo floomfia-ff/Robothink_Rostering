@@ -114,10 +114,12 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
     }
     day.blocks = [...lessons.sort((a, b) => a.name.localeCompare(b.name)), ...day.blocks]
   })
-  // Part-timers are X on every day they aren't placed: admins pick them in by hand, so nothing else carries over.
+  // Part-timers are X on every day they aren't placed: admins pick them in by hand, so nothing else carries over. A day
+  // they asked off stays OFF, on that week only: an X can be booked in one tap, an OFF can't.
   for (const c of coaches) {
     if (c.employment_type === 'intern') continue
-    week.availability[String(c.id)] = week.days.map((d) => (d.blocks.some((b) => b.coaches.some((x) => x.id === c.id)) ? 'available' : 'unavailable'))
+    const asked = saved?.data.availability?.[String(c.id)]
+    week.availability[String(c.id)] = week.days.map((d, i) => (d.blocks.some((b) => b.coaches.some((x) => x.id === c.id)) ? 'available' : asked?.[i] === 'off' ? 'off' : 'unavailable'))
   }
   return week
 }

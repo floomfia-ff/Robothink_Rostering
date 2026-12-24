@@ -370,11 +370,10 @@ function Row({ note, noteTone = 'text-slate-500', under, danger = false, childre
 
 // Another coach, with where they are that day.
 const CoachRow = ({ choice, moves, onPick }) => {
-  const { coach, day, minutes } = choice
-  const away = day.status === 'off' || day.status === 'unavailable'
+  const { coach, day, minutes, blocked, comesIn } = choice
   const ready = day.status === 'free' || day.where === 'WCP'
   return (
-    <Row disabled={away} onClick={onPick} under={minutes == null ? null : `${minutes} min away`} note={ready || away ? placeText(day) : `${moves} ${day.where}`} noteTone={ready ? 'text-emerald-700' : 'text-slate-500'}>
+    <Row disabled={blocked} onClick={onPick} under={minutes == null ? null : `${minutes} min away`} note={comesIn ? 'Will be made available' : ready || blocked ? placeText(day) : `${moves} ${day.where}`} noteTone={ready ? 'text-emerald-700' : 'text-slate-500'}>
       {coach.name}
     </Row>
   )
@@ -443,7 +442,7 @@ function CoachSheet({ day, dayName, coach, onClose, onDone }) {
           {block && (
             <>
               <SheetHeading>Swap with</SheetHeading>
-              {coachChoices(week, day.key, block, coaches, travelTimes).filter((c) => c.day.status !== 'off' && c.day.status !== 'unavailable').map((c) => (
+              {coachChoices(week, day.key, block, coaches, travelTimes).filter((c) => !c.blocked).map((c) => (
                 <CoachRow
                   key={c.coach.id}
                   choice={c}
