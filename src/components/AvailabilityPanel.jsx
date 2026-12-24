@@ -77,10 +77,10 @@ export default function AvailabilityPanel() {
         <span className="text-[11px] text-slate-400">· Click a cell to change availability.</span>
       </div>
 
-      {/* Day headers stay in view while scrolling down the table. */}
+      {/* Day headers stay in view while scrolling down the table. Kept under today's outline (z-10), or they hide its top edge. */}
       <div data-day-head className={`${STICKY_NAME} top-0 z-30 border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-900`}>Coach</div>
       {week.days.map((d, i) => (
-        <div key={d.key} className={`sticky top-0 z-20 border-t border-l border-slate-200 px-2 py-1 text-center font-bold ${i === today ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-900'}`}>
+        <div key={d.key} className={`sticky top-0 z-1 border-t border-l border-slate-200 px-2 py-1 text-center font-bold ${i === today ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-900'}`}>
           {d.label} <span className="font-normal text-slate-500">{d.date}</span>
           {i === today && <span className="ml-1 rounded-full bg-blue-600 px-1.5 py-px text-[9px] font-semibold text-white">Today</span>}
         </div>
