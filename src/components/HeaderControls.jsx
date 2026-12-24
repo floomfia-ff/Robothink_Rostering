@@ -58,14 +58,22 @@ function PopMenu({ trigger, className, align = 'right-0', width = 'w-48', childr
 // The week as a picture drawn from the same sheet as the Excel export, so the two always say the same. A phone fits the
 // picture to its width, so the columns are only as wide as they need to be and rows with nothing in them shrink to one
 // thin gap: that is what makes the text bigger.
+const ONE_LINE = 5 // coach lists up to this long stay on one line; a whole team at WCP would make the picture far too wide
+const isCoachList = (cell) => cell.bold && cell.span === 1 && String(cell.value).includes('/')
 async function rosterPicture(week, coaches, everyone) {
   const ws = await sheetFor(week, coaches, everyone)
+  const rows = sheetCells(ws)
   const widths = ws.columns.map((_, i) => (i === 0 ? 112 : i % 2 ? 116 : 28)) // label, then text + count for each day
+  const pen = document.createElement('canvas').getContext('2d')
+  pen.font = '700 14px Figtree,Calibri,Arial,sans-serif'
+  for (const row of rows) row.forEach((cell, i) => {
+    if (isCoachList(cell) && cell.value.split('/').length <= ONE_LINE) widths[i] = Math.max(widths[i], Math.ceil(pen.measureText(cell.value).width) + 10)
+  })
   const table = document.createElement('table')
   table.style.cssText = `width:${widths.reduce((a, b) => a + b)}px;border-collapse:collapse;table-layout:fixed;background:#fff;color:#000;font:14px Figtree,Calibri,Arial,sans-serif`
   table.innerHTML = `<colgroup>${widths.map((w) => `<col style="width:${w}px">`).join('')}</colgroup>`
   let gap = false
-  for (const row of sheetCells(ws)) {
+  for (const row of rows) {
     const empty = row.slice(1).every((c) => c.value === '')
     if (empty && gap) continue
     gap = empty
@@ -74,8 +82,8 @@ async function rosterPicture(week, coaches, everyone) {
       const td = tr.insertCell()
       td.colSpan = cell.span
       const text = String(cell.value)
-      // long "A/B/C" coach lists (the bold ones) wrap after a slash, never inside a name like Yong Hao
-      td.textContent = empty ? '' : cell.bold && text.includes('/') ? text.replaceAll(' ', '\u00a0').replaceAll('/', '/\u200b') : text
+      // a list that does wrap breaks after a slash, never inside a name like Yong Hao
+      td.textContent = empty ? '' : isCoachList(cell) ? text.replaceAll(' ', '\u00a0').replaceAll('/', '/\u200b') : text
       Object.assign(td.style, {
         height: empty ? '6px' : '20px', padding: empty ? '0' : '1px 4px', overflowWrap: 'anywhere',
         textAlign: cell.center ? 'center' : typeof cell.value === 'number' ? 'right' : 'left',
