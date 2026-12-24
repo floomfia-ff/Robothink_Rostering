@@ -448,10 +448,10 @@ function LoadingScreen() {
     return () => clearTimeout(t)
   }, [])
   return (
-    <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-gradient-to-b from-indigo-50/60 via-slate-50 to-slate-100 p-8">
+    <div role="status" aria-live="polite" className="grid min-h-screen place-items-center bg-slate-100 p-8">
       <div className="flex flex-col items-center gap-4 text-center">
         <img src="/robothink-logo.png" alt="RoboThink" className="h-12 w-auto" />
-        <span className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600 motion-reduce:animate-none" aria-hidden="true" />
+        <span className="h-9 w-9 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600 motion-reduce:animate-none" aria-hidden="true" />
         <p className="font-semibold text-slate-700">Loading roster…</p>
         {slow && <p className="max-w-xs text-sm text-slate-500">Waking the server up — this can take a few seconds after a quiet spell.</p>}
       </div>

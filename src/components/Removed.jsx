@@ -11,17 +11,17 @@ export default function Removed({ list, noun, bringBack }) {
   const plural = noun === 'coach' ? 'coaches' : `${noun}s`
 
   return (
-    <section aria-labelledby="removed-title" className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <section aria-labelledby="removed-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+        className="flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-200 text-slate-600">
           <Undo className="h-5 w-5" />
         </span>
-        <span id="removed-title" className="flex-1 text-lg font-bold text-slate-900">
+        <span id="removed-title" className="flex-1 text-sm font-bold text-slate-900">
           Removed {plural}
         </span>
         <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">{list.length}</span>
@@ -40,7 +40,7 @@ export default function Removed({ list, noun, bringBack }) {
                 <button
                   type="button"
                   onClick={() => bringBack(item.id)}
-                  className="rounded-full px-2.5 py-1 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                  className="rounded-full px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
                   Bring back
                 </button>

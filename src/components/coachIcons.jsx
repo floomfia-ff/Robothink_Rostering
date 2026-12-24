@@ -33,12 +33,6 @@ export const Calendar = ({ className = 'h-5 w-5' }) => (
 export const CalendarClock = ({ className = 'h-8 w-8' }) => (
   <svg {...base} className={className}><path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5" /><path d="M16 2v4M8 2v4M3 10h18" /><circle cx="17" cy="17" r="5" /><path d="M17 15v2l1.5 1" /></svg>
 )
-export const ArrowLeft = ({ className = 'h-5 w-5' }) => (
-  <svg {...base} className={className}><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-)
-export const ArrowRight = ({ className = 'h-5 w-5' }) => (
-  <svg {...base} className={className}><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-)
 export const ChevronDown = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><path d="m6 9 6 6 6-6" /></svg>
 )
@@ -75,8 +69,17 @@ export const Eraser = ({ className = 'h-4 w-4' }) => (
 export const Users = ({ className = 'h-5 w-5' }) => (
   <svg {...base} className={className}><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1" /><path d="M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-3.5-5.5" /></svg>
 )
-export const Gear = ({ className = 'h-5 w-5' }) => (
-  <svg {...base} className={className}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
+export const Eye = ({ className = 'h-4 w-4' }) => (
+  <svg {...base} className={className}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+)
+export const EyeOff = ({ className = 'h-4 w-4' }) => (
+  <svg {...base} className={className}><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" /></svg>
+)
+export const ClipboardCheck = ({ className = 'h-4 w-4' }) => (
+  <svg {...base} className={className}><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></svg>
+)
+export const Message = ({ className = 'h-4 w-4' }) => (
+  <svg {...base} className={className}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>
 )
 export const Rules = ({ className = 'h-5 w-5' }) => (
   <svg {...base} className={className}><path d="M4 6h10M4 12h6M4 18h10" /><circle cx="17" cy="6" r="2" /><circle cx="13" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg>

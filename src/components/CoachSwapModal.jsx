@@ -48,7 +48,7 @@ export default function CoachSwapModal() {
   }
 
   return (
-    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onMouseDown={closeSwap}>
+    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={closeSwap}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -61,7 +61,7 @@ export default function CoachSwapModal() {
       >
         <header className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 id="swap-title" className="text-lg font-semibold text-slate-900">
+            <h2 id="swap-title" className="text-sm font-bold text-slate-900">
               {current ? 'Swap coach' : 'Add coach'}
             </h2>
             <p className="text-sm text-slate-500">
@@ -123,7 +123,7 @@ export default function CoachSwapModal() {
                     type="button"
                     disabled={blocked}
                     onClick={() => pick(coach.id)}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <span className="font-medium text-slate-800">
                       {coach.name} <span className="text-xs font-normal text-slate-400">{coach.employment_type}</span>

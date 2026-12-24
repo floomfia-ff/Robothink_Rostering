@@ -4,18 +4,18 @@ import CoachChip, { useCoachDrop } from './CoachChip.jsx'
 
 // Header colour per day column, like the spreadsheet.
 export const DAY_TONE = {
-  mon: 'bg-violet-200', tue: 'bg-green-200', wed: 'bg-pink-200', thu: 'bg-sky-200',
-  fri: 'bg-orange-200', sat: 'bg-slate-300', sun: 'bg-slate-300',
+  mon: 'bg-violet-100', tue: 'bg-green-100', wed: 'bg-pink-100', thu: 'bg-sky-100',
+  fri: 'bg-orange-100', sat: 'bg-slate-200', sun: 'bg-slate-200',
 }
 const STATUS_TONE = {
-  green: 'bg-emerald-100 text-emerald-800 ring-emerald-300',
-  yellow: 'bg-amber-100 text-amber-800 ring-amber-300',
-  grey: 'bg-slate-100 text-slate-500 ring-slate-200',
+  green: 'bg-emerald-100 text-emerald-800',
+  yellow: 'bg-amber-100 text-amber-800',
+  grey: 'bg-slate-100 text-slate-500',
 }
 
 export function StatusBadge({ status }) {
   if (!status) return null
-  return <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ${STATUS_TONE[status.tone]}`}>{status.label}</span>
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_TONE[status.tone]}`}>{status.label}</span>
 }
 
 // One horizontal band of the sheet: the n-th venue block of every day.
@@ -46,8 +46,8 @@ function VenueCell({ day, block }) {
   return (
     <div
       {...(target ? drop.props : {})}
-      className={`flex flex-col border-t border-l border-slate-200 ${target && drop.over ? 'bg-indigo-50' : 'bg-white'} ${
-        target ? 'outline-2 -outline-offset-2 outline-dashed outline-indigo-300' : ''
+      className={`flex flex-col border-t border-l border-slate-200 ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
+        target ? 'outline-2 -outline-offset-2 outline-dashed outline-blue-300' : ''
       }`}
     >
       <div className={`group/head relative flex items-center gap-1 px-2 py-1 text-sm font-semibold text-slate-800 ${DAY_TONE[day.key]}`}>
@@ -87,7 +87,7 @@ function VenueCell({ day, block }) {
                   <span>{slot.students}</span>
                 </div>
                 {slot.builds?.map((b) => (
-                  <div key={b.build} className="text-[11px] text-slate-400">{b.build} ×{b.students}</div>
+                  <div key={b.build} className="text-[11px] text-slate-500">{b.build} ×{b.students}</div>
                 ))}
               </li>
             )
@@ -107,7 +107,7 @@ function VenueCell({ day, block }) {
             onClick={() => openSwap(day.key, block.id)}
             title="Add coach"
             aria-label={`Add coach to ${block.name}`}
-            className="rounded-full border border-dashed border-slate-400 px-2 text-xs print:hidden text-slate-500 hover:border-indigo-500 hover:text-indigo-600"
+            className="rounded-full border border-dashed border-slate-400 px-2 text-xs print:hidden text-slate-500 hover:border-blue-500 hover:text-blue-600"
           >
             +
           </button>

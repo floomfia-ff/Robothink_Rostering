@@ -6,65 +6,84 @@
   body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
-/* Top bar (TopNav.jsx): one rise as it arrives, staggered across the tabs,
-   and nothing after that. The floating robot, the drifting circuit traces, the
-   turning gear, the blink, the wave and the breathing glow under the active tab
-   were all infinite loops - and all but the robot only drew at 1280px and up,
-   so they were motion almost nobody saw. Off entirely under reduced motion. */
-@keyframes rt-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-
-.rt-rise { animation: rt-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
-
-/* Switching pages, and anything that opens over them.
-   Each one runs once and stops - nothing here loops, which is what made the old top-bar
-   decoration worth deleting. The curve is the top bar's, so arriving on a page and opening
-   a window feel like the same site.
-   Page changes: the content is keyed on the tab in RosterDashboard, so React swaps the
-   subtree and this plays again. It ends on `transform: none`, so it leaves behind no
-   containing block for the fixed-position windows inside it.
-   rt-pop is for things that open from a point - dialogs, menus, the combobox list - so they
-   grow from slightly small rather than appearing fully formed. */
-@keyframes rt-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rt-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
-
-/* Opacity only, deliberately. A transform here - even one ending at none, with fill both - leaves <main> a
-   containing block in Chrome, and every position: fixed inside it then resolves against the page instead of
-   the screen. That put the coach and venue editors partway down a long page: measured at top 126 with the
-   rise, top 0 without it. So the page change fades and does not move. */
-.rt-page { animation: rt-fade .3s ease-out both; }
-
-/* The lit pill in the top bar is one element that moves to whichever tab is current, rather than a
-   background switching off one button and on at another. left/top as well as width/height, because on a
-   phone the tabs are a two-column grid and the pill has to drop to the next row. */
-/* The feedback site's admin tab pill, ported (its src/header3d.css, .rt-tab-pill): the same .38s on the
-   same curve, the same vertical gradient and glow, and the same half-turn of the icon as it lands.
-   Two things could not come across as they are. Its pill is `top: 6px; bottom: 6px` because its tabs are one
-   row that scrolls sideways and never wrap; ours become a two-column grid on a phone, so top and height are
-   measured and animated here too. And the colour is ours - indigo, not its blue - because this bar is next to
-   the RoboThink mark, not the feedback site's.
-   A white copy of the row clipped to the pill would also remove the dark-label moment as it crosses other
-   tabs. It did, and it tripled the label on screen at some window widths - a paint artifact of clipping a big
-   transformed layer inside a rounded overflow-hidden box - so it is not coming back. */
-.rt-pill {
-  background: linear-gradient(180deg, #6366f1, #4f46e5);
-  box-shadow: 0 8px 18px -6px rgb(79 70 229 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.35);
-  transition: left .38s cubic-bezier(.2, .8, .2, 1), top .38s cubic-bezier(.2, .8, .2, 1), width .38s cubic-bezier(.2, .8, .2, 1), height .38s cubic-bezier(.2, .8, .2, 1);
+/* The feedback site's look (its src/header3d.css), so the two sites read as one: Figtree, a sticky frosted
+   header, tabs with a blue pill that slides to the current one, and buttons that are raised keys. Change a
+   value there and here together. */
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
 }
+
+.rt-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgb(255 255 255 / 0.85);
+  backdrop-filter: blur(8px);
+}
+
+/* White button: lifts on hover, sinks when pressed. */
+.rt-key {
+  background: #fff;
+  border: 1px solid rgb(226 232 240);
+  box-shadow: 0 2px 0 rgb(203 213 225);
+  transition: translate .18s ease, box-shadow .18s ease;
+}
+.rt-key:hover:not(:disabled) { translate: 0 -1px; box-shadow: 0 4px 0 rgb(203 213 225), 0 8px 16px -8px rgb(15 23 42 / .3); }
+.rt-key:active:not(:disabled) { translate: 0 1px; box-shadow: 0 0 0 rgb(203 213 225); }
+
+/* Coloured button: the same, with a darker edge. */
+.rt-raised {
+  box-shadow: 0 3px 0 rgb(15 23 42 / .22), inset 0 1px 0 rgb(255 255 255 / .25);
+  transition: translate .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.rt-raised:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 5px 0 rgb(15 23 42 / .22), 0 12px 20px -10px rgb(37 99 235 / .45), inset 0 1px 0 rgb(255 255 255 / .3); }
+.rt-raised:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 rgb(15 23 42 / .22); }
+
+.rt-tab-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  box-shadow: 0 8px 18px -6px rgb(37 99 235 / .6), inset 0 1px 0 rgb(255 255 255 / .35);
+  transition: left .38s cubic-bezier(.2, .8, .2, 1), width .38s cubic-bezier(.2, .8, .2, 1);
+}
+.rt-tab {
+  position: relative;
+  border-radius: 10px;
+  transform: perspective(500px) translateZ(0);
+  transition: transform .18s ease, color .2s ease;
+}
+.rt-tab:hover { transform: perspective(500px) translateZ(12px) rotateX(10deg); }
+.rt-tab:active { transform: perspective(500px) translateZ(-4px); }
 
 /* The arriving tab's icon turns over once, so landing is its own moment rather than the pill just stopping. */
 .rt-flip { animation: rt-flip .55s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rt-flip { from { transform: perspective(300px) rotateY(-180deg); } }
+
+/* Switching pages, and anything that opens over them. Each one runs once and stops.
+   rt-pop is for things that open from a point - dialogs, menus, the combobox list - so they grow from
+   slightly small rather than appearing fully formed. */
+@keyframes rt-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rt-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* Opacity only, and no fill, deliberately. A transform left on <main> makes it the containing block of the
+   position: fixed windows inside it, so they open partway down a long page. A fill keeps <main> a stacking
+   context, which puts those same windows underneath the sticky header. */
+.rt-page { animation: rt-fade .3s ease-out; }
 .rt-fade { animation: rt-fade .18s ease-out both; }
 .rt-pop { animation: rt-pop .18s cubic-bezier(.2, .8, .2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rt-rise, .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
-  .rt-pill { transition: none; }
+  .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
+  .rt-key, .rt-raised, .rt-tab, .rt-tab-pill { transition: none; }
+  .rt-key, .rt-raised { translate: none !important; }
+  .rt-tab:hover, .rt-tab:active { transform: none; }
 }
 
 /* Nothing animates on paper. */
 @media print {
-  .rt-rise, .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
+  .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
 }
 
 /* Clicking the logo, a tab, a button or a heading used to drop a text caret and

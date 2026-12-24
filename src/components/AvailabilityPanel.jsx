@@ -56,11 +56,11 @@ export default function AvailabilityPanel() {
 
   return (
     <section ref={panel} aria-label="Coach availability" className="relative mt-4 grid min-w-[1380px] border-r border-b border-slate-200 text-xs" style={GRID_COLS}>
-      {/* Same yellow outline as the roster above. */}
+      {/* Same outline as the roster above. */}
       {today >= 0 && outline && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 rounded-sm border-[3px] border-amber-400 print:hidden"
+          className="pointer-events-none absolute z-10 rounded-sm border-2 border-blue-500 print:hidden"
           style={{ top: outline.top, height: outline.height, left: `calc(120px + (100% - 120px) * ${today} / 7)`, width: 'calc((100% - 120px) / 7)' }}
         />
       )}
@@ -78,17 +78,17 @@ export default function AvailabilityPanel() {
       </div>
 
       {/* Day headers stay in view while scrolling down the table. */}
-      <div data-day-head className={`${STICKY_NAME} top-0 z-30 border-t border-slate-600 bg-slate-800 px-2 py-1 font-bold text-white`}>Coach</div>
+      <div data-day-head className={`${STICKY_NAME} top-0 z-30 border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-900`}>Coach</div>
       {week.days.map((d, i) => (
-        <div key={d.key} className="sticky top-0 z-20 border-t border-l border-slate-600 bg-slate-800 px-2 py-1 text-center font-bold text-white">
-          {d.label} <span className="font-normal text-slate-300">{d.date}</span>
-          {i === today && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-bold text-slate-900">TODAY</span>}
+        <div key={d.key} className={`sticky top-0 z-20 border-t border-l border-slate-200 px-2 py-1 text-center font-bold ${i === today ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-900'}`}>
+          {d.label} <span className="font-normal text-slate-500">{d.date}</span>
+          {i === today && <span className="ml-1 rounded-full bg-blue-600 px-1.5 py-px text-[9px] font-semibold text-white">Today</span>}
         </div>
       ))}
 
       <div className={`${STICKY_NAME} border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700`}>Total Coaches</div>
       {totals.map((t, i) => (
-        <div key={i} className="border-t border-l border-slate-200 bg-amber-100 px-2 py-0.5 text-right text-base font-bold text-slate-900">{t.assigned}</div>
+        <div key={i} className="border-t border-l border-slate-200 bg-blue-50 px-2 py-0.5 text-right text-base font-bold text-blue-900">{t.assigned}</div>
       ))}
 
       <div className={`${STICKY_NAME} border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700`}>Coaches Available</div>
@@ -111,8 +111,8 @@ function Group({ title, list, foldIdle = false }) {
 
   return (
     <>
-      <div className="col-span-8 border-t border-slate-200 bg-slate-200 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-        <span className={`${STICKY_NAME} bg-slate-200`}>{title}</span>
+      <div className="col-span-8 border-t border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+        <span className={`${STICKY_NAME} bg-slate-100`}>{title}</span>
       </div>
       {shown.map((coach) => (
         <div key={coach.id} className="contents">
@@ -144,9 +144,9 @@ function Group({ title, list, foldIdle = false }) {
             onClick={() => setShowIdle((v) => !v)}
             aria-expanded={showIdle}
             title={`${idle.length} part-timer${idle.length === 1 ? "" : "s"} not available this week`}
-            className={`${STICKY_NAME} inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white py-1 pl-1.5 pr-3 text-xs font-semibold text-indigo-700 shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50`}
+            className={`${STICKY_NAME} inline-flex items-center gap-2 cursor-pointer rounded-lg border border-slate-200 bg-white py-1 pl-1.5 pr-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50`}
           >
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold text-white">{idle.length}</span>
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-blue-600 px-1.5 text-[11px] font-bold text-white">{idle.length}</span>
             {showIdle ? 'Hide unavailable part-timers' : 'Show all part-timers'}
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showIdle ? 'rotate-180' : ''}`} />
           </button>

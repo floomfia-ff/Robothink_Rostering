@@ -47,7 +47,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
         ? 'opacity-80'
         : ''
   const base = `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-transform motion-reduce:transition-none ${
-    swapping ? 'bg-amber-300 text-amber-950' : coach.employment_type === 'intern' ? 'bg-slate-700 text-white' : 'border border-slate-400 bg-white text-slate-700'
+    swapping ? 'bg-amber-300 text-amber-950' : coach.employment_type === 'intern' ? 'border border-blue-100 bg-blue-100 text-blue-900' : 'border border-slate-300 bg-white text-slate-700'
   } ${role === 'shadow' ? 'italic' : ''} ${focus}`
   const drag = dayKey && {
     draggable: true,
@@ -85,7 +85,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
       onClick={onClick}
       {...drag}
       title={title}
-      className={`${base} cursor-pointer hover:ring-2 hover:ring-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none`}
+      className={`${base} cursor-pointer hover:ring-2 hover:ring-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none`}
     >
       {content}
     </button>
@@ -101,7 +101,7 @@ export function useCoachDrop(dayKey, toBlockId) {
   const placed = valid && week.days.find((d) => d.key === dayKey).blocks.find((b) => b.coaches.some((c) => c.id === dragging.coachId))
   const alreadyHere = toBlockId ? placed?.id === toBlockId : !placed // dropping here would change nothing
   const ghost = valid && over && !dragging.swapWith && !alreadyHere && (
-    <span aria-hidden="true" className="inline-flex items-center rounded-full border-2 border-dashed border-indigo-400 bg-indigo-100/70 px-2 py-0.5 text-xs font-medium text-indigo-700 opacity-80">
+    <span aria-hidden="true" className="inline-flex items-center rounded-full border-2 border-dashed border-blue-400 bg-blue-100/70 px-2 py-0.5 text-xs font-medium text-blue-700 opacity-80">
       + {coachById[dragging.coachId]?.name}
     </span>
   )

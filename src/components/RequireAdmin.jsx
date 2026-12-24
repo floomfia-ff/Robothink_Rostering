@@ -29,8 +29,9 @@
 import { useState } from 'react'
 import { configured, supabase } from '../lib/supabase.js'
 import { useSession } from '../lib/session.js'
+import { Alert, Eye, EyeOff } from './coachIcons.jsx'
 
-const FIELD = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200'
+const FIELD = 'w-full rounded-lg border border-slate-300 bg-slate-50 py-3 pl-4 text-sm font-medium text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:outline-none'
 
 export default function RequireAdmin({ children }) {
   const { session, role } = useSession()
@@ -63,7 +64,7 @@ export default function RequireAdmin({ children }) {
           It is signed in, but it is not an admin account. Ask Matin to make it one, or sign in with a
           different account.
         </p>
-        <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+        <button type="button" onClick={() => supabase.auth.signOut()} className="rt-raised cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
           Sign out
         </button>
       </Centred>
@@ -76,6 +77,7 @@ export default function RequireAdmin({ children }) {
 function SignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showing, setShowing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -90,41 +92,59 @@ function SignIn() {
   }
 
   return (
-    <Centred>
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Roster Admin</h1>
-          <p className="mt-1 text-sm text-slate-500">Sign in with your RoboThink admin account.</p>
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-t-8 border-slate-200 border-t-blue-600 bg-white p-6 shadow-sm">
+          <div className="min-w-0">
+            <h1 className="text-base font-bold tracking-tight text-slate-900">Roster Admin</h1>
+            <p className="mt-1 text-sm text-slate-500">Sign in to continue</p>
+          </div>
+          <img src="/robothink-logo.png" alt="RoboThink" className="h-10 w-auto shrink-0" />
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-        )}
+        <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          {error && (
+            <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
+              <Alert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" /> {error}
+            </p>
+          )}
 
-        <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">Email</label>
-          <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} />
-        </div>
-        <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">Password</label>
-          <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={FIELD} />
-        </div>
+          <div>
+            <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-slate-800">Email</label>
+            <input id="email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`${FIELD} pr-4`} />
+          </div>
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-slate-800">Password</label>
+            {/* Edge draws its own eye in password boxes, hence ms-reveal. */}
+            <div className="relative">
+              <input id="password" type={showing ? 'text' : 'password'} required autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className={`${FIELD} pr-12 [&::-ms-reveal]:hidden`} />
+              <button
+                type="button"
+                onClick={() => setShowing((v) => !v)}
+                aria-label={showing ? 'Hide password' : 'Show password'}
+                className="absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600"
+              >
+                {showing ? <Eye /> : <EyeOff />}
+              </button>
+            </div>
+          </div>
 
-        <button type="submit" disabled={busy} className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
+          <button type="submit" disabled={busy} className="mt-2 w-full cursor-pointer rounded-lg bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 active:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
 
-        <p className="text-xs text-slate-500">
-          The same account you use for the feedback site&rsquo;s admin dashboard.
-        </p>
-      </form>
-    </Centred>
+          <p className="text-center text-xs text-slate-500">
+            The same account you use for the feedback site&rsquo;s admin dashboard.
+          </p>
+        </form>
+      </div>
+    </div>
   )
 }
 
 // The roster's own loading look, so the gate does not feel like a different site.
 const Centred = ({ children }) => (
-  <div className="grid min-h-screen place-items-center bg-gradient-to-b from-indigo-50/60 via-slate-50 to-slate-100 p-8">
+  <div className="grid min-h-screen place-items-center bg-slate-100 p-8">
     <div className="flex flex-col items-center gap-4 text-center">
       <img src="/robothink-logo.png" alt="RoboThink" className="h-12 w-auto" />
       {children}
@@ -133,5 +153,5 @@ const Centred = ({ children }) => (
 )
 
 const Spinner = () => (
-  <span className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600 motion-reduce:animate-none" aria-hidden="true" />
+  <span className="h-9 w-9 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600 motion-reduce:animate-none" aria-hidden="true" />
 )

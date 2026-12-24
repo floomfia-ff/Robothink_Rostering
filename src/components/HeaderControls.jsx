@@ -7,22 +7,24 @@ import SaveStatus from './SaveStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
 import { coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
-import { Alert, ArrowLeft, ArrowRight, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
+import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
-// Shared look for the header's pill controls
-const PILL = 'inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-700'
-const SELECT = `${PILL} appearance-none pl-10 pr-9 cursor-pointer`
+// Shared look for the white buttons: the feedback site's raised keys.
+export const KEY = 'rt-key inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default disabled:opacity-40'
 
-// A pill select with an icon on the left and a chevron on the right.
-function PillSelect({ icon, className = '', ...props }) {
+// A white button that is really a dropdown, with an icon on the left and a chevron on the right.
+function KeySelect({ icon, className = '', ...props }) {
   return (
-    <span className={`relative inline-flex ${className}`}>
-      <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-indigo-500">{icon}</span>
-      <select {...props} className={SELECT} />
-      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+    <span className={`rt-key relative inline-flex rounded-lg ${className}`}>
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">{icon}</span>
+      <select {...props} className="h-[34px] cursor-pointer appearance-none rounded-lg pl-8.5 pr-8 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default disabled:opacity-40" />
+      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
     </span>
   )
 }
+
+// The arrows either side of the week.
+const STEP = 'grid h-full w-9 cursor-pointer place-items-center hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent'
 
 // A button that opens a small panel below it; closes on a click outside or Escape.
 // `children` may be a function that gets `close`, for panels that close themselves when done.
@@ -46,7 +48,7 @@ function PopMenu({ trigger, className, align = 'right-0', width = 'w-48', childr
         {trigger} <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className={`rt-pop absolute ${align} z-20 mt-2 flex ${width} flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg`}>
+        <div className={`rt-pop absolute ${align} z-20 mt-2 flex ${width} flex-col gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           {typeof children === 'function' ? children(() => setOpen(false)) : children}
         </div>
       )}
@@ -85,7 +87,7 @@ async function rosterCanvas(week, coaches, everyone) {
     // off the main bundle - the audit's "~40%" was wrong; exceljs is the big one
     // and it was already split.
     const { toCanvas } = await import('html-to-image')
-    return await toCanvas(table, { pixelRatio: 2, backgroundColor: '#ffffff' })
+    return await toCanvas(table, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true })
   } finally {
     holder.remove()
   }
@@ -121,9 +123,9 @@ function CoachPicker({ coaches, highlight, pick }) {
                     type="button"
                     aria-pressed={on}
                     onClick={() => pick(String(c.id))}
-                    className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${on ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-300' : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'}`}
+                    className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${on ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-300' : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700'}`}
                   >
-                    <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold ${on ? 'bg-amber-400 text-amber-950' : 'bg-indigo-100 text-indigo-700'}`}>
+                    <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold ${on ? 'bg-amber-400 text-amber-950' : 'bg-blue-100 text-blue-700'}`}>
                       {(c.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
                     </span>
                     <span className="truncate">{c.name || 'Unnamed coach'}</span>
@@ -147,7 +149,7 @@ function NewWeekPanel({ weeks, createWeek, busy, close }) {
     <div className="space-y-2 p-2">
       <label className="block text-xs font-semibold text-slate-600">
         Any day in the week
-        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none" />
+        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-blue-600 focus:outline-none" />
       </label>
       <p className="text-xs text-slate-500">{id ? `Week of ${weekShell(id).label}${exists ? ' (already added)' : ''}` : 'Pick a date.'}</p>
       <ActionButton
@@ -157,8 +159,8 @@ function NewWeekPanel({ weeks, createWeek, busy, close }) {
         done="Added"
         failed="Couldn't add"
         disabled={!id || !!busy}
-        size="w-full rounded-xl px-3 py-2 text-sm"
-        className="bg-indigo-600 text-white hover:bg-indigo-700"
+        size="w-full justify-center rounded-lg px-3 py-2 text-sm"
+        className="rt-raised bg-blue-600 text-white hover:bg-blue-700"
       />
     </div>
   )
@@ -166,7 +168,7 @@ function NewWeekPanel({ weeks, createWeek, busy, close }) {
 
 // A button that shows its own result: `working` while the action runs, then green "✓ done" or red "failed"
 // for a moment. The action resolves false for a failure and null when the admin cancelled (no message).
-const BTN = 'font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-wait disabled:opacity-50'
+const BTN = 'inline-flex cursor-pointer items-center font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-wait disabled:opacity-50'
 // `ask`: an optional question answered before anything starts, so the button only says "Deleting…" once the answer
 // is yes. False stops here; any other answer is passed on to `action`.
 export function ActionButton({ action, ask, label, working, done, failed = 'Failed', className, disabled, size = 'rounded-lg px-3 py-1.5 text-sm' }) {
@@ -284,21 +286,20 @@ export default function HeaderControls() {
       {unmatchedSchools.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-1.5 text-sm text-amber-900 print:hidden">Not found on the lesson plan: {unmatchedSchools.join(', ')}</p>
       )}
-      <div className="relative rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6 print:border-0 print:p-0 print:shadow-none">
-        <div className="relative flex flex-wrap items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 print:hidden">
-            <CalendarClock />
-          </span>
-          <div className="mr-auto min-w-0 sm:border-l sm:border-slate-200 sm:pl-4">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Weekly Roster</h1>
-            <p className="text-sm text-slate-500">Manage and view your coach roster for the week</p>
-          </div>
+      <div className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 print:border-0 print:p-0 print:shadow-none">
+        <div className="relative flex flex-wrap items-center gap-2.5">
+          <h1 className="mr-auto flex items-center gap-2.5 text-base font-bold tracking-tight text-slate-900">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 print:hidden">
+              <CalendarClock className="h-4.5 w-4.5" />
+            </span>
+            Weekly Roster
+          </h1>
           <SaveStatus />
-          <PopMenu trigger={<><Download /> Export</>} className={`${PILL} px-4`}>
-            <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-indigo-50 hover:text-indigo-700" />
-            <ActionButton action={() => downloadXlsx(week, coaches, everyone)} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-indigo-50 hover:text-indigo-700" />
+          <PopMenu trigger={<><Download /> Export</>} className={KEY}>
+            <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
+            <ActionButton action={() => downloadXlsx(week, coaches, everyone)} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
           </PopMenu>
-          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-10 rounded-full px-4 text-sm print:hidden" className="border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700" />
+          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-9 rounded-lg px-3 text-xs print:hidden" className="rt-key text-slate-700" />
         </div>
         {sendError && (
           <p role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">
@@ -307,45 +308,50 @@ export default function HeaderControls() {
           </p>
         )}
 
-        <div className="relative mt-5 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setWeekId(weeks[at - 1].id)} disabled={at <= 0} aria-label="Previous week" className={`${PILL} w-10 justify-center print:hidden`}>
-            <ArrowLeft />
-          </button>
-          <PillSelect icon={<Calendar />} value={weekId} onChange={(e) => setWeekId(e.target.value)} aria-label="Week">
-            {weeks.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
-              </option>
-            ))}
-          </PillSelect>
-          <button type="button" onClick={() => setWeekId(weeks[at + 1].id)} disabled={at >= weeks.length - 1} aria-label="Next week" className={`${PILL} w-10 justify-center print:hidden`}>
-            <ArrowRight />
-          </button>
+        <div className="relative mt-4 flex flex-wrap items-center gap-2">
+          <div className="flex h-9 items-center divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm">
+            <button type="button" onClick={() => setWeekId(weeks[at - 1].id)} disabled={at <= 0} aria-label="Previous week" className={`${STEP} rounded-l-lg print:hidden`}>
+              <ChevronDown className="h-4 w-4 rotate-90" />
+            </button>
+            <span className="relative inline-flex h-full items-center">
+              <select value={weekId} onChange={(e) => setWeekId(e.target.value)} aria-label="Week" className="h-full cursor-pointer appearance-none pl-4 pr-9 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600">
+                {weeks.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-slate-400" />
+            </span>
+            <button type="button" onClick={() => setWeekId(weeks[at + 1].id)} disabled={at >= weeks.length - 1} aria-label="Next week" className={`${STEP} rounded-r-lg print:hidden`}>
+              <ChevronDown className="h-4 w-4 -rotate-90" />
+            </button>
+          </div>
 
-          <div className="flex items-center rounded-full border border-slate-200 bg-white p-0.5 shadow-sm print:hidden">
+          <div className="contents print:hidden">
             <PopMenu
-              trigger={<><Plus /> New Week</>}
+              trigger={<><Plus className="h-3.5 w-3.5" /> New Week</>}
               align="left-0"
               width="w-64"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+              className="rt-raised inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
               {(close) => <NewWeekPanel weeks={weeks} createWeek={createWeek} busy={busy} close={close} />}
             </PopMenu>
             {/* not while a save runs: that save could put the week straight back */}
             <span title={weeks.length === 1 ? "The only week can't be deleted." : 'Delete this week and its coaches.'}>
-              <ActionButton action={deleteWeek} ask={askDelete} label={<span className="inline-flex items-center gap-1.5"><Trash /> Delete Week</span>} working="Deleting…" done="Deleted" failed="Couldn't delete" disabled={!!busy || weeks.length === 1 || saving === 'saving'} size="h-9 rounded-full px-4 text-sm" className="text-indigo-700 hover:bg-red-50 hover:text-red-700" />
+              <ActionButton action={deleteWeek} ask={askDelete} label={<span className="inline-flex items-center gap-1.5"><Trash /> Delete Week</span>} working="Deleting…" done="Deleted" failed="Couldn't delete" disabled={!!busy || weeks.length === 1 || saving === 'saving'} size="h-9 rounded-lg px-3 text-xs print:hidden" className="text-slate-500 hover:bg-red-50 hover:text-red-700" />
             </span>
           </div>
 
           {deletedWeeks.length > 0 && (
-            <PillSelect icon={<Undo />} value="" onChange={(e) => e.target.value && restoreWeek(e.target.value)} disabled={!!busy} aria-label="Restore a deleted week" className="print:hidden">
+            <KeySelect icon={<Undo className="h-3.5 w-3.5" />} value="" onChange={(e) => e.target.value && restoreWeek(e.target.value)} disabled={!!busy} aria-label="Restore a deleted week" className="print:hidden">
               <option value="">Restore a deleted week…</option>
               {deletedWeeks.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.label}
                 </option>
               ))}
-            </PillSelect>
+            </KeySelect>
           )}
 
           <span className="ml-auto print:hidden">
@@ -355,39 +361,39 @@ export default function HeaderControls() {
                 onClick={() => setShowWarnings((s) => !s)}
                 aria-expanded={showWarnings}
                 aria-controls="roster-warnings"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 text-sm font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
               >
                 <Alert className="h-4 w-4 text-amber-600" /> {alerts.length} warning{alerts.length === 1 ? '' : 's'}
                 <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showWarnings ? 'rotate-180' : ''}`} />
               </button>
             ) : (
-              <span className="inline-flex h-10 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700">
-                <CheckCircle className="h-5 w-5 text-emerald-600" /> No warnings
+              <span className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700">
+                <CheckCircle className="h-4 w-4 text-emerald-600" /> No warnings
               </span>
             )}
           </span>
         </div>
 
         <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 print:hidden">
-          <ActionButton action={autoGenerate} ask={askGenerate} label={<span className="inline-flex items-center gap-1.5"><Sparkle /> Auto-Generate Draft</span>} working="Generating…" done="Generated" failed="Couldn't generate" disabled={!!busy} size="h-10 rounded-full px-4 text-sm" className="bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100 hover:bg-indigo-100" />
+          <ActionButton action={autoGenerate} ask={askGenerate} label={<span className="inline-flex items-center gap-1.5"><Sparkle /> Auto-Generate Draft</span>} working="Generating…" done="Generated" failed="Couldn't generate" disabled={!!busy} size="h-9 rounded-lg px-3 text-xs" className="rt-raised bg-blue-600 text-white hover:bg-blue-700" />
           <span className="inline-flex items-center gap-1">
             <PopMenu
               trigger={<><Search /> {coachById[highlight]?.name ?? 'Find coaches'}</>}
               align="left-0"
               width="w-80"
-              className={`${PILL} px-4 ${highlight ? 'ring-2 ring-amber-300' : ''}`}
+              className={`${KEY} ${highlight ? 'ring-2 ring-amber-300' : ''}`}
             >
               {(close) => <CoachPicker coaches={coaches} highlight={highlight} pick={(id) => { setHighlight(id); close() }} />}
             </PopMenu>
             {highlight && (
-              <button type="button" onClick={() => setHighlight('')} aria-label="Show all coaches" title="Show all coaches" className={`${PILL} w-10 justify-center`}>
+              <button type="button" onClick={() => setHighlight('')} aria-label="Show all coaches" title="Show all coaches" className={`${KEY} w-9 justify-center px-0`}>
                 <Close className="h-4 w-4" />
               </button>
             )}
           </span>
           {/* only weeks already loaded: older ones are stubs until opened */}
-          <PillSelect
-            icon={<Calendar />}
+          <KeySelect
+            icon={<Calendar className="h-3.5 w-3.5" />}
             value=""
             onChange={async (e) => {
               const from = weeks.find((w) => w.id === e.target.value)
@@ -403,20 +409,20 @@ export default function HeaderControls() {
                 {w.label}
               </option>
             ))}
-          </PillSelect>
-          <ActionButton action={clearCoaches} ask={askClear} label={<span className="inline-flex items-center gap-1.5"><Eraser /> Clear coaches</span>} working="Clearing…" done="Cleared" disabled={!!busy} size="h-10 rounded-full px-4 text-sm" className="border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-red-200 hover:bg-red-50 hover:text-red-700" />
+          </KeySelect>
+          <ActionButton action={clearCoaches} ask={askClear} label={<span className="inline-flex items-center gap-1.5"><Eraser /> Clear coaches</span>} working="Clearing…" done="Cleared" disabled={!!busy} size="h-9 rounded-lg px-3 text-xs" className="rt-key text-slate-700 hover:text-red-700" />
           <span className="inline-flex items-center gap-1">
-            <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={`${PILL} w-10 justify-center`}>
+            <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={`${KEY} w-9 justify-center px-0`}>
               <Undo />
             </button>
-            <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className={`${PILL} w-10 justify-center`}>
+            <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className={`${KEY} w-9 justify-center px-0`}>
               <Undo className="h-4 w-4 -scale-x-100" />
             </button>
           </span>
         </div>
 
         {highlight && coachById[highlight] && (
-          <p className="relative mt-4 rounded-2xl bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
+          <p className="relative mt-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
             <b>{coachById[highlight].name}:</b>{' '}
             {week.days
               .map((d) => {

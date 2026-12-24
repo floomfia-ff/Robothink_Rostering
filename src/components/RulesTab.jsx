@@ -47,12 +47,12 @@ export default function RulesTab() {
   return (
     <section aria-labelledby="rules-title" className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 id="rules-title" className="text-xl font-bold text-slate-900">Rules</h1>
+        <h1 id="rules-title" className="mr-auto text-base font-bold tracking-tight text-slate-900">Rules</h1>
         <SaveStatus />
       </div>
 
       <p className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-indigo-500" />
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-500" />
         <span>Auto-Generate follows these (centre rules on weekends too). Coaches not needed stay at WCP. Placing coaches by hand can break a rule; the roster then shows a warning.</span>
       </p>
 
@@ -83,7 +83,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
   const [confirming, setConfirming] = useState(false)
   const on = coach.rules.filter((r) => r.active).length
   return (
-    <li className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-3">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold ${avatarFor(coach.name)}`} aria-hidden="true">
           {coach.name.charAt(0).toUpperCase()}
@@ -104,7 +104,7 @@ function CoachCard({ coach, schoolById, coaches, schools, addRule, updateRule, r
           type="button"
           onClick={() => setAdding((v) => !v)}
           aria-expanded={adding}
-          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 transition-colors hover:bg-indigo-50"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 transition-colors hover:bg-blue-50"
         >
           <Plus className="h-3.5 w-3.5" /> Add place
         </button>
@@ -187,13 +187,13 @@ function PlaceChip({ rule, school, coachName, updateRule, removeRule, busy }) {
 
 function Card({ title, Icon, count, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
           <Icon className="h-5 w-5" />
         </span>
-        <h2 className="flex-1 text-lg font-bold text-slate-900">{title}</h2>
-        {count !== undefined && <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">{count} rule{count === 1 ? '' : 's'}</span>}
+        <h2 className="flex-1 text-sm font-bold text-slate-900">{title}</h2>
+        {count !== undefined && <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">{count} rule{count === 1 ? '' : 's'}</span>}
       </div>
       {children}
     </section>
@@ -278,7 +278,7 @@ function NumberRule({ rule, kind, fallback, step, before, after, help, addRule, 
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-slate-100 px-4 py-3.5 last:border-b-0">
       <span className="text-sm font-semibold text-slate-800">{before}</span>
-      <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 focus-within:border-indigo-400">
+      <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 focus-within:border-blue-600">
         <StepButton label={`Lower: ${name}`} onClick={() => nudge(-1)} disabled={now <= 1}>{'−'}</StepButton>
         <input
           type="number"
@@ -308,7 +308,7 @@ function StepButton({ label, onClick, disabled, children }) {
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid h-7 w-7 place-items-center rounded-md text-base font-bold leading-none text-slate-500 transition-colors hover:bg-white hover:text-indigo-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
+      className="grid h-7 w-7 place-items-center rounded-md text-base font-bold leading-none text-slate-500 transition-colors hover:bg-white hover:text-blue-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-500"
     >
       {children}
     </button>
@@ -357,7 +357,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
           type="button"
           aria-pressed={days.includes(d)}
           onClick={() => toggle(d)}
-          className={`h-9 w-11 rounded-lg text-xs font-semibold uppercase ring-1 transition-colors ${days.includes(d) ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-indigo-50'}`}
+          className={`h-9 w-11 rounded-lg text-xs font-semibold uppercase ring-1 transition-colors ${days.includes(d) ? 'bg-blue-600 text-white ring-blue-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50'}`}
         >
           {d}
         </button>
@@ -369,7 +369,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
       aria-label="Weekend programme"
       value={programme}
       onChange={(e) => setProgramme(e.target.value)}
-      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 focus:border-indigo-400 focus:outline-none"
+      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 focus:border-blue-600 focus:outline-none"
     >
       <option value="">Any {where} programme</option>
       {programmes.map((p) => <option key={p}>{p}</option>)}
@@ -383,7 +383,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
       done="Added"
       failed="Couldn't add"
       disabled={!ready}
-      className="bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
+      className="rt-raised bg-blue-600 text-white hover:bg-blue-700"
       size="rounded-lg px-4 py-2 text-sm font-semibold"
     />
   )
@@ -391,7 +391,7 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
   // Inside a coach's card: just the place, the days and Add.
   if (fixedCoachId != null) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
         <div className="min-w-48 flex-1">{placeSelect}</div>
         {dayPicker}
         {programmePicker}
@@ -401,9 +401,9 @@ function AddFixed({ coaches, schools, addRule, busy, fixedCoachId, onDone }) {
   }
 
   return (
-    <div className="mb-4 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-4 shadow-sm">
+    <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
       <div className="mb-3 flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-600 text-white">
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-600 text-white">
           <Plus className="h-4 w-4" />
         </span>
         <h3 className="text-sm font-bold text-slate-900">Fix a coach to a place</h3>

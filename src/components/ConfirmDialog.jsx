@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Trash } from './coachIcons.jsx'
 import { trapTab } from '../lib/focusTrap.js'
 
-const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500'
+const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
 
 // "Are you sure?" in the site's own style, instead of the browser's grey pop-up. Escape, Cancel or the backdrop
 // close it; focus starts on Cancel so Enter never removes anything by accident. `altLabel` adds a second, milder answer.
@@ -18,7 +18,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
   }, [])
 
   return (
-    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onMouseDown={onClose}>
+    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={onClose}>
       <div
         ref={box}
         role="alertdialog"
@@ -29,10 +29,10 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
           if (e.key === 'Escape') return e.stopPropagation(), onClose()
           trapTab(e, box.current)
         }}
-        className="rt-pop w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
+        className="rt-pop w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl"
       >
         <div className="flex items-start gap-3">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${icon ? 'bg-indigo-50 text-indigo-600' : 'bg-red-50 text-red-600'}`}>
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${icon ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
             {icon ?? <Trash className="h-5 w-5" />}
           </span>
           <div className="min-w-0">
@@ -49,7 +49,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
                 onAlt()
                 onClose()
               }}
-              className={`${BTN} border border-slate-200 text-slate-700 hover:bg-slate-100`}
+              className={`${BTN} rt-key cursor-pointer text-slate-700`}
             >
               {altLabel}
             </button>
@@ -60,7 +60,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
               onConfirm()
               onClose()
             }}
-            className={`${BTN} text-white ${icon ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-red-600 hover:bg-red-700'}`}
+            className={`${BTN} rt-raised cursor-pointer text-white ${icon ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700'}`}
           >
             {confirmLabel}
           </button>

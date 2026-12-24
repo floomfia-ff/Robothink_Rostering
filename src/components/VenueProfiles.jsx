@@ -34,11 +34,11 @@ export default function VenueProfiles() {
   return (
     <section aria-labelledby="venues-title" className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 id="venues-title" className="text-xl font-bold text-slate-900">Venues</h1>
+        <h1 id="venues-title" className="mr-auto text-base font-bold tracking-tight text-slate-900">Venues</h1>
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+          className="rt-raised inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <Plus className="h-4 w-4" /> Add preschool
         </button>
@@ -48,7 +48,7 @@ export default function VenueProfiles() {
       {adding && <AddSchool onClose={() => setAdding(false)} />}
 
       <p className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-indigo-500" />
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-500" />
         <span>
           Where each preschool and weekend base is, so the roster can work out travel later. Click a venue to edit its address. Travel times run to a preschool's MRT/LRT station when one is set. A preschool added here appears on the feedback site too — the two share one list.
           {missing > 0 && <span className="font-semibold text-orange-600"> {missing} venue{missing === 1 ? '' : 's'} still need an address ending in a 6-digit postal code.</span>}
@@ -60,13 +60,13 @@ export default function VenueProfiles() {
       {GROUPS.map(({ kind, title, Icon, empty }) => {
         const members = shown.filter((v) => v.kind === kind)
         return (
-          <section key={kind} aria-labelledby={`group-${kind}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <section key={kind} aria-labelledby={`group-${kind}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
                 <Icon className="h-5 w-5" />
               </span>
-              <h2 id={`group-${kind}`} className="flex-1 text-lg font-bold text-slate-900">{title}</h2>
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              <h2 id={`group-${kind}`} className="flex-1 text-sm font-bold text-slate-900">{title}</h2>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
                 {members.length} venue{members.length === 1 ? '' : 's'}
               </span>
             </div>
@@ -80,18 +80,18 @@ export default function VenueProfiles() {
                   const selected = editing === key
                   const ok = isValidAddress(v.address)
                   return (
-                    <li key={key} className={`group relative rounded-2xl border bg-white transition-shadow ${selected ? 'border-indigo-400 shadow-md ring-2 ring-indigo-100' : 'border-slate-200 hover:shadow-sm'}`}>
+                    <li key={key} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
                       <button
                         type="button"
                         onClick={() => setEditing(key)}
                         aria-label={`Edit ${v.name}`}
-                        className="flex h-full w-full flex-col items-center gap-1 rounded-2xl px-3 pb-4 pt-5 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+                        className="flex h-full w-full flex-col items-center gap-1 rounded-xl px-3 pb-4 pt-5 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
                       >
-                        <span className="mb-1 grid h-14 w-14 place-items-center rounded-full bg-indigo-100 text-indigo-500">
+                        <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-blue-100 text-blue-700">
                           <Icon />
                         </span>
                         <span className="w-full truncate font-semibold text-slate-900" title={v.name}>{v.name}</span>
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">{v.kind === 'base' ? 'Weekends' : v.days.join(', ')}</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-600">{v.kind === 'base' ? 'Weekends' : v.days.join(', ')}</span>
                         {v.station && <StationName station={v.station} />}
                         {v.address ? (
                           <span className={`line-clamp-2 w-full text-xs ${ok ? 'text-slate-500' : 'text-red-600'}`} title={v.address}>{v.address}</span>
@@ -100,7 +100,7 @@ export default function VenueProfiles() {
                         )}
                         <span
                           aria-hidden="true"
-                          className={`absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-indigo-50 text-indigo-600 transition-opacity motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+                          className={`absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-blue-50 text-blue-600 transition-opacity motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </span>

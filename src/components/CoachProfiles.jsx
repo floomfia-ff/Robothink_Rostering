@@ -41,20 +41,20 @@ export default function CoachProfiles() {
   return (
     <section aria-labelledby="profiles-title" className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 id="profiles-title" className="text-xl font-bold text-slate-900">Coach Profiles</h1>
+        <h1 id="profiles-title" className="mr-auto text-base font-bold tracking-tight text-slate-900">Coach Profiles</h1>
         <ActionButton
           action={() => refreshTravelTimes((done, total) => setProgress({ done, total }))}
           label={<span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" /> Work out travel times</span>}
           working={`Working out travel times… ${progress.done} / ${progress.total || '…'}`}
           done={`${progress.total} travel times up to date`}
           failed="Couldn't work out travel times"
-          size="h-10 rounded-full px-4 text-sm"
-          className="bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100 hover:bg-indigo-100"
+          size="h-9 rounded-lg px-3 text-xs"
+          className="rt-key text-slate-700"
         />
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+          className="rt-raised inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <Plus className="h-4 w-4" /> Add coach
         </button>
@@ -64,7 +64,7 @@ export default function CoachProfiles() {
       {adding && <AddCoach onClose={() => setAdding(false)} />}
 
       <p className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-indigo-500" />
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-blue-500" />
         <span>
           Each coach's nearest MRT station, so the roster can suggest the closest venue later. Click a coach to edit. A coach added here appears on the feedback site too — the two share one list.
           {missing > 0 && <span className="font-semibold text-orange-600"> {missing} coach{missing === 1 ? '' : 'es'} still need a nearest MRT.</span>}
@@ -76,13 +76,13 @@ export default function CoachProfiles() {
       {GROUPS.map(({ type, title, Icon, empty }) => {
         const members = shown.filter((c) => c.employment_type === type).sort((a, b) => a.name.localeCompare(b.name))
         return (
-          <section key={type} aria-labelledby={`group-${type}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <section key={type} aria-labelledby={`group-${type}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center gap-3">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
                 <Icon />
               </span>
-              <h2 id={`group-${type}`} className="flex-1 text-lg font-bold text-slate-900">{title}</h2>
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              <h2 id={`group-${type}`} className="flex-1 text-sm font-bold text-slate-900">{title}</h2>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
                 {members.length} coach{members.length === 1 ? '' : 'es'}
               </span>
             </div>
@@ -95,15 +95,15 @@ export default function CoachProfiles() {
                   const selected = editing === c.id
                   const station = c.mrt_station?.trim()
                   return (
-                    <li key={c.id} className={`group relative rounded-2xl border bg-white transition-shadow ${selected ? 'border-indigo-400 shadow-md ring-2 ring-indigo-100' : 'border-slate-200 hover:shadow-sm'}`}>
+                    <li key={c.id} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
                       <button
                         type="button"
                         onClick={() => setEditing(c.id)}
                         aria-label={`Edit ${c.name}`}
-                        className="flex w-full flex-col items-center gap-1 rounded-t-2xl px-3 pb-2 pt-5 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
+                        className="flex w-full flex-col items-center gap-1 rounded-t-xl px-3 pb-2 pt-5 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
                       >
-                        <span className="mb-1 grid h-14 w-14 place-items-center rounded-full bg-indigo-100 text-indigo-500">
-                          <Person />
+                        <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-blue-100 text-blue-700">
+                          <Person className="h-6 w-6" />
                         </span>
                         <span className="w-full truncate font-semibold text-slate-900" title={c.name}>{c.name}</span>
                         {station ? (
@@ -116,7 +116,7 @@ export default function CoachProfiles() {
                         )}
                         <span
                           aria-hidden="true"
-                          className={`absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-indigo-50 text-indigo-600 transition-opacity motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+                          className={`absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-blue-50 text-blue-600 transition-opacity motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </span>
@@ -126,7 +126,7 @@ export default function CoachProfiles() {
                           value={c.employment_type}
                           onChange={(e) => updateCoach(c.id, { employment_type: e.target.value })}
                           aria-label={`Employment type for ${c.name}`}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
                         >
                           <option value="intern">Intern</option>
                           <option value="part-timer">Part-timer</option>
@@ -136,7 +136,7 @@ export default function CoachProfiles() {
                           value={coachLevel(c)}
                           onChange={(e) => updateCoach(c.id, { coach_level: e.target.value, can_lead: e.target.value === 'advanced' })}
                           aria-label={`Coach level for ${c.name}`}
-                          className={`mt-2 w-full rounded-lg border px-2 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 ${LEVEL_STYLE[coachLevel(c)]}`}
+                          className={`mt-2 w-full rounded-lg border px-2 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${LEVEL_STYLE[coachLevel(c)]}`}
                         >
                           <option value="beginner">Beginner</option>
                           <option value="intermediate">Intermediate</option>

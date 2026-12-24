@@ -40,7 +40,7 @@ export default function SearchPick({ options, value, onChange, placeholder, labe
   let lastGroup
   return (
     <div ref={box} className="relative">
-      <div className={`flex items-center rounded-lg border bg-white transition-colors ${open ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'}`}>
+      <div className={`flex items-center rounded-lg border bg-white transition-colors ${open ? 'border-blue-400 ring-2 ring-blue-100' : 'border-slate-200'}`}>
         <input
           role="combobox"
           aria-label={label}
@@ -83,7 +83,7 @@ export default function SearchPick({ options, value, onChange, placeholder, labe
                 aria-selected={String(o.value) === String(value)}
                 onMouseDown={(e) => { e.preventDefault(); choose(o) }}
                 onMouseEnter={() => setActive(i)}
-                className={`mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-sm ${i === active ? 'bg-indigo-50 text-indigo-900' : 'text-slate-700'} ${String(o.value) === String(value) ? 'font-semibold' : ''}`}
+                className={`mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-sm ${i === active ? 'bg-blue-50 text-blue-900' : 'text-slate-700'} ${String(o.value) === String(value) ? 'font-semibold' : ''}`}
               >
                 <span className="truncate">{o.label}</span>
                 {o.hint && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{o.hint}</span>}

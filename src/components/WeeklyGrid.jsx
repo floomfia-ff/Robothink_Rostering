@@ -18,27 +18,27 @@ export default function WeeklyGrid() {
       {today >= 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 z-10 rounded-sm border-[3px] border-amber-400 print:hidden"
+          className="pointer-events-none absolute inset-y-0 z-10 rounded-sm border-2 border-blue-500 print:hidden"
           style={{ left: `calc(120px + (100% - 120px) * ${today} / 7)`, width: 'calc((100% - 120px) / 7)' }}
         />
       )}
-      <div className="bg-slate-800 px-2 py-2 text-xs leading-5 text-white">
-        <div><b className="text-amber-300">*</b> Lead Coach</div>
-        <div><b className="text-sky-300">#</b> Shadow</div>
+      <div className="bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
+        <div><b className="text-amber-600">*</b> Lead Coach</div>
+        <div><b className="text-sky-600">#</b> Shadow</div>
       </div>
       {week.days.map((d) => (
-        <div key={d.key} className="border-l border-slate-600 bg-slate-800 py-2 text-center text-white">
-          <div className="text-sm font-bold tracking-wide">{d.label}{week.days[today] === d && <span className="ml-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">TODAY</span>}</div>
-          <div className="text-xs text-slate-300">{d.date}</div>
+        <div key={d.key} className={`border-l border-slate-200 py-2 text-center ${week.days[today] === d ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-900'}`}>
+          <div className="text-sm font-bold">{d.label}{week.days[today] === d && <span className="ml-1.5 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-semibold text-white">Today</span>}</div>
+          <div className="text-xs text-slate-500">{d.date}</div>
         </div>
       ))}
 
-      <div className="bg-slate-50" />
-      <div className="col-span-5 border-l border-slate-200 bg-slate-50 py-1 text-center text-xs font-semibold text-slate-600">
+      <div className="border-t border-slate-200 bg-slate-50" />
+      <div className="col-span-5 border-t border-l border-slate-200 bg-white py-1 text-center text-xs font-medium text-slate-500">
         Interns report to WCP at 10am / Part Timers report 30 mins before lesson starts
       </div>
       {['sat', 'sun'].map((k) => (
-        <div key={k} className="border-l border-slate-200 bg-slate-50 py-1 text-center text-xs font-semibold text-slate-600">9am to 4pm</div>
+        <div key={k} className="border-t border-l border-slate-200 bg-white py-1 text-center text-xs font-medium text-slate-500">9am to 4pm</div>
       ))}
 
       {Array.from({ length: bands }, (_, i) => <VenueRow key={i} band={i} />)}
@@ -82,14 +82,14 @@ function AddVenue({ day }) {
   if (!open) {
     return (
       <div className="border-t border-l border-slate-200 bg-slate-50 px-2 py-1 print:hidden">
-        <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-slate-400 hover:text-indigo-600">
+        <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-slate-400 hover:text-blue-600">
           + Add programme
         </button>
       </div>
     )
   }
   return (
-    <form onSubmit={submit} className="space-y-1 border-t border-l border-slate-200 bg-indigo-50 p-2 print:hidden">
+    <form onSubmit={submit} className="space-y-1 border-t border-l border-slate-200 bg-blue-50 p-2 print:hidden">
       <input
         autoFocus
         list={listId}
@@ -102,7 +102,7 @@ function AddVenue({ day }) {
         placeholder="Programme name"
         aria-label={`New programme on ${day.label}`}
         aria-invalid={taken}
-        className={`w-full rounded border px-2 py-1 text-xs focus:outline-none ${taken ? 'border-red-400 bg-red-50' : 'border-slate-200 focus:border-indigo-400'}`}
+        className={`w-full rounded-md border px-2 py-1 text-xs focus:outline-none ${taken ? 'border-red-400 bg-red-50' : 'border-slate-200 focus:border-blue-600'}`}
       />
       <datalist id={listId}>
         {suggestions.map((s) => (
@@ -110,15 +110,15 @@ function AddVenue({ day }) {
         ))}
       </datalist>
       {taken && <p className="text-[11px] text-red-600">Already on {day.label}</p>}
-      <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base" className="w-full rounded border border-slate-200 bg-white px-1 py-1 text-xs">
+      <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base" className="w-full rounded-md border border-slate-200 bg-white px-1 py-1 text-xs">
         <option value="WCP">WCP base</option>
         <option value="DV">DV base</option>
       </select>
       <div className="flex gap-1">
-        <button type="submit" disabled={!name.trim() || taken} className="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={!name.trim() || taken} className="rt-raised cursor-pointer rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40">
           Add
         </button>
-        <button type="button" onClick={close} className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-white">
+        <button type="button" onClick={close} className="cursor-pointer rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-white">
           Cancel
         </button>
       </div>
@@ -154,8 +154,8 @@ function BaseCell({ day, base }) {
     <div
       {...(target ? drop.props : {})}
       title={hint}
-      className={`flex items-start justify-between gap-1 border-t border-l border-slate-200 px-2 py-1.5 ${target && drop.over ? 'bg-indigo-50' : 'bg-white'} ${
-        target ? 'outline-2 -outline-offset-2 outline-dashed outline-indigo-300' : ''
+      className={`flex items-start justify-between gap-1 border-t border-l border-slate-200 px-2 py-1.5 ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
+        target ? 'outline-2 -outline-offset-2 outline-dashed outline-blue-300' : ''
       }`}
     >
       <div className="flex flex-wrap gap-1">
@@ -175,7 +175,7 @@ function BaseCell({ day, base }) {
             type="button"
             onClick={() => openSwap(day.key, other.id)}
             aria-label={`Add coach to Others on ${day.label}`}
-            className="rounded-full border border-dashed border-slate-400 px-2 text-xs print:hidden text-slate-500 hover:border-indigo-500 hover:text-indigo-600"
+            className="rounded-full border border-dashed border-slate-400 px-2 text-xs print:hidden text-slate-500 hover:border-blue-500 hover:text-blue-600"
           >
             +
           </button>
