@@ -25,9 +25,33 @@ export function currentMonday(now) {
 const short = (iso) => `${+iso.slice(8)}-${MONTHS[+iso.slice(5, 7) - 1]}`
 
 export const weekShell = (id) => ({
-  id, label: `${short(id)} to ${short(addDays(id, 6))}`, status: 'draft', changedSincePublish: false, availability: {},
+  id, label: `${short(id)} to ${short(addDays(id, 6))}`, status: 'draft', changedSincePublish: false, availability: {}, leave: {},
   days: DAY_KEYS.map((key, i) => ({ key, label: key.toUpperCase(), date: short(addDays(id, i)), blocks: [] })),
 })
+
+// ---- days off and leave ----
+
+// `week.availability` is a coach's usual week, and an intern's carries into later weeks. `week.leave` lies on top of it
+// for one date and never carries over: { "12": { wed: 'al' } }. Half a day is 'al-am' or 'al-pm', where am / pm is the
+// half they WORK. A whole day OFF is part of the usual week, so only half of one is ever in here.
+export const LEAVE = { off: ['OFF', 'Off day'], al: ['AL', 'Annual leave'], ph: ['PH', 'Public holiday'], oil: ['OIL', 'Off in lieu'], phil: ['PHIL', 'Public holiday in lieu'] }
+export const HALVES = { am: { label: 'AM', from: '10:00', to: '14:00', hours: '10am to 2pm' }, pm: { label: 'PM', from: '14:00', to: '18:00', hours: '2pm to 6pm' } }
+export const LEAVE_STATES = Object.keys(LEAVE).flatMap((t) => [...(t === 'off' ? [] : [t]), `${t}-am`, `${t}-pm`])
+
+// { leave: 'al' }, with half: 'am' | 'pm' when they work half of it. {} on a usual day.
+export const leaveOn = (week, coachId, dayKey) => {
+  const [leave, half] = week.leave?.[coachId]?.[dayKey]?.split('-') ?? []
+  return leave ? { leave, ...(half && { half }) } : {}
+}
+// A coach's leave with its days Monday first: the database keeps them in its own order, and the page compares weeks as text.
+export const leaveInOrder = (days) => Object.fromEntries(DAY_KEYS.filter((d) => days[d]).map((d) => [d, days[d]]))
+// 'available' | 'off' | 'unavailable' that day, leave counted in: a whole day of it is off, half a day is in.
+export const availability = (week, coachId, dayKey) => {
+  const { leave, half } = leaveOn(week, coachId, dayKey)
+  return leave ? (half ? 'available' : 'off') : week.availability[coachId]?.[DAY_KEYS.indexOf(dayKey)] ?? 'unavailable'
+}
+// "AL", "½ AL"; a plain day off is "OFF".
+export const leaveTag = ({ leave = 'off', half }) => `${half ? '½ ' : ''}${LEAVE[leave][0]}`
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, '')
 
@@ -80,6 +104,9 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
     if (c.employment_type === 'intern') week.availability[String(c.id)] = base[String(c.id)] || Array(7).fill('available')
   }
 
+  // leave belongs to its dates, so only this week's own is read, never the week before's
+  week.leave = Object.fromEntries(Object.entries(saved?.data.leave ?? {}).filter(([cid]) => known.has(Number(cid))).map(([cid, days]) => [cid, leaveInOrder(days)]))
+
   week.days.forEach((day, i) => {
     const date = addDays(id, i)
     const savedDay = saved?.data.days.find((d) => d.key === day.key)
@@ -127,6 +154,7 @@ export function buildWeek({ id, coaches, schools, plan, planError, saved, previo
 // Lesson names, slots and counts are rebuilt on every load, so they are never stored.
 export const toStored = (week) => ({
   availability: week.availability,
+  leave: week.leave ?? {},
   days: week.days.map((d) => ({ key: d.key, blocks: d.blocks.map((b) => b.kind !== 'lesson' ? b
     : { kind: 'lesson', schoolId: b.schoolId, noLesson: !!b.noLesson && !b.holiday, coaches: b.coaches }) })),
 })
@@ -148,6 +176,10 @@ export function validateWeek(week, coachIds) {
   for (const [cid, days] of Object.entries(week.availability || {})) {
     if (!coachIds.has(Number(cid))) return `Unknown coach ${cid}.`
     if (!Array.isArray(days) || days.length !== 7 || days.some((v) => !STATES.includes(v))) return `Bad availability for coach ${cid}.`
+  }
+  for (const [cid, days] of Object.entries(week.leave ?? {})) {
+    if (!coachIds.has(Number(cid))) return `Unknown coach ${cid}.`
+    if (!days || Object.entries(days).some(([d, v]) => !DAY_KEYS.includes(d) || !LEAVE_STATES.includes(v))) return `Bad leave for coach ${cid}.`
   }
   return null
 }

@@ -88,7 +88,10 @@ export function forgetRoster() {
 
 // Is there anything in it the save baseline doesn't have yet?
 // What was sent is compared by its time: the database hands the copy back with its fields in another order.
-const comparable = (roster) => JSON.stringify({ ...roster, sent: Object.entries(roster.sent ?? {}).map(([id, s]) => [id, Date.parse(s.at)]).toSorted() })
+// Whether a part-timer is in follows from where they are placed, and the server works it out again on every load, so only
+// their OFF counts.
+const comparable = (roster) => JSON.stringify({ ...roster, weeks: roster.weeks?.map((w) => (w.availability ? { ...w, availability: Object.entries(w.availability).map(([id, days]) =>
+  [id, roster.coaches?.find((c) => String(c.id) === id)?.employment_type === 'part-timer' ? days.map((s) => s === 'off') : days]) } : w)), sent: Object.entries(roster.sent ?? {}).map(([id, s]) => [id, Date.parse(s.at)]).toSorted() })
 export const isNews = (roster) => comparable(roster) !== comparable(baseline)
 
 export const loadWeek = (id) => request('GET', `/weeks/${id}`)
@@ -115,12 +118,12 @@ export async function restoreWeek(id) {
 
 // Posts the week's picture to the coaches' Telegram group. A function of its own, so the roster one never holds the bot token.
 // Returns what the server noted as sent, or null when it was sent but the note couldn't be kept.
-export async function sendRoster(picture, { id, label, days, availability }, update) {
+export async function sendRoster(picture, { id, label, days, availability, leave }, update) {
   const body = new FormData()
   body.append('file', picture, 'roster.png')
   body.append('label', label)
   body.append('update', String(update))
-  body.append('week', JSON.stringify({ id, days, availability }))
+  body.append('week', JSON.stringify({ id, days, availability, leave }))
   const token = await accessToken()
   const res = await fetch(URL.replace(/roster\/?$/, 'send-roster'), {
     method: 'POST',
@@ -133,7 +136,7 @@ export async function sendRoster(picture, { id, label, days, availability }, upd
   const reply = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(reply.error || `${res.status} ${res.statusText}`)
   if (!reply.sentAt) return null
-  const sent = { at: reply.sentAt, days, availability }
+  const sent = { at: reply.sentAt, days, availability, leave }
   baseline.sent = { ...baseline.sent, [id]: sent }
   ping()
   return sent

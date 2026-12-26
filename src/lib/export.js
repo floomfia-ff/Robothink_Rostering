@@ -1,6 +1,6 @@
 // Excel export in the supervisor's roster layout: two columns per day (text + count),
-// coloured venue headers, WCP / DV / OTHERS sections, yellow totals, shaded OFF / X availability.
-import { baseCoaches, coachDay, countedCoaches, dayTotals, isWeekend } from './roster.js'
+// coloured venue headers, WCP / DV / OTHERS sections, yellow totals, shaded OFF / leave / X availability.
+import { baseCoaches, coachDay, countedCoaches, dayTotals, HALVES, isWeekend, leaveOn, leaveTag } from './roster.js'
 
 const TONE = { mon: 'FFCCCCFF', tue: 'FFDDF2D0', wed: 'FFF2CCF2', thu: 'FFCCECFF', fri: 'FFFCE4D6' }
 const GREY = 'FFD9D9D9'
@@ -8,6 +8,7 @@ const LIGHT = 'FFE7E6E6'
 const DARK = 'FF808080'
 const BLACK = 'FF000000'
 const YELLOW = 'FFFFFF00'
+const LEAVE_FILL = { off: DARK, al: 'FFBDD7EE', ph: 'FFF8CBAD', oil: 'FFD9C9F2', phil: 'FFF6C6EA' }
 const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } })
 const thin = { style: 'thin' }
 
@@ -18,8 +19,11 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
   ws.columns = [{ width: 16 }, ...week.days.flatMap(() => [{ width: 24 }, { width: 4 }])]
 
   const byId = Object.fromEntries(everyone.map((c) => [c.id, c]))
-  const name = (c) => (c.role === 'lead' ? '*' : c.role === 'shadow' ? '#' : '') + (byId[c.id]?.name ?? c.id)
-  const names = (list) => list.map(name).join('/')
+  const name = (c, day) => {
+    const { half } = leaveOn(week, c.id, day.key)
+    return (c.role === 'lead' ? '*' : c.role === 'shadow' ? '#' : '') + (byId[c.id]?.name ?? c.id) + (half ? ` ${HALVES[half].label}` : '')
+  }
+  const names = (list, day) => list.map((c) => name(c, day)).join('/')
   const text = (i) => 2 + 2 * i
   const count = (i) => 3 + 2 * i
   const lastCol = count(week.days.length - 1)
@@ -64,7 +68,7 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
         if (b?.kind === 'lesson' && b.slots[k]) {
           put(r, text(i), b.slots[k].time.replace(/:/g, ''))
           put(r, count(i), Number(b.slots[k].students) || 0)
-        } else if (b?.kind === 'program' && b.coaches[k]) put(r, text(i), name(b.coaches[k]))
+        } else if (b?.kind === 'program' && b.coaches[k]) put(r, text(i), name(b.coaches[k], week.days[i]))
       })
     }
     // Builds under the times: what the students are making, slot by slot.
@@ -81,7 +85,7 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
     put(r, 1, 'Coaches', { bold: true })
     blocks.forEach((b, i) => {
       if (b?.kind !== 'lesson') return
-      put(r, text(i), b.noLesson ? 'No Lesson' : names(b.coaches), { bold: true })
+      put(r, text(i), b.noLesson ? 'No Lesson' : names(b.coaches, week.days[i]), { bold: true })
       if (!b.noLesson) put(r, count(i), countedCoaches(b), { bold: true })
     })
     r++
@@ -95,7 +99,7 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
     put(r, 1, 'Coaches', { bold: true })
     week.days.forEach((d, i) => {
       const list = base === 'OTHERS' ? (d.blocks.find((b) => b.kind === 'other')?.coaches ?? []) : baseCoaches(week, d.key, base, coaches)
-      put(r, text(i), names(list), { bold: true })
+      put(r, text(i), names(list, d), { bold: true })
       put(r, count(i), list.filter((c) => c.role !== 'shadow').length, { bold: true })
     })
     r++
@@ -111,20 +115,22 @@ export function buildRosterSheet(wb, week, coaches, everyone = coaches) {
   put(r, 1, 'Coaches Available', { bold: true })
   totals.forEach((t, i) => put(r, count(i), t.available, { bold: true }))
 
-  // Availability: name + 1 when working, OFF dark grey, X black. Interns only: part-timers were mostly rows of X, and
+  // Availability: name + 1 when working (half a day: 0.5 and its hours), OFF dark grey, X black, leave in its own colour. Interns only: part-timers were mostly rows of X, and
   // the ones who are working are named at their school above. The totals still count them.
   for (const c of coaches.filter((c) => c.employment_type === 'intern')) {
     r++
     put(r, 1, c.name, { bg: LIGHT })
     week.days.forEach((d, i) => {
-      const { status } = coachDay(week, d.key, c)
+      const day = coachDay(week, d.key, c)
+      const { status, leave = 'off', half } = day
       if (status === 'off' || status === 'unavailable') {
-        const bg = status === 'off' ? DARK : BLACK
-        put(r, text(i), status === 'off' ? 'OFF' : 'X', { bg, color: 'FFFFFFFF' })
+        const bg = status === 'off' ? LEAVE_FILL[leave] : BLACK
+        put(r, text(i), status === 'off' ? leaveTag(day) : 'X', { bg, color: leave === 'off' ? 'FFFFFFFF' : undefined, bold: leave !== 'off' })
         put(r, count(i), null, { bg })
       } else {
-        put(r, text(i), c.name, { bg: LIGHT })
-        put(r, count(i), status === 'assigned' ? 1 : null, { bg: LIGHT })
+        const bg = half && leave !== 'off' ? LEAVE_FILL[leave] : LIGHT
+        put(r, text(i), half ? `${c.name} ${HALVES[half].label}, ${leaveTag(day)}` : c.name, { bg })
+        put(r, count(i), status === 'assigned' ? (half ? 0.5 : 1) : null, { bg })
       }
     })
   }

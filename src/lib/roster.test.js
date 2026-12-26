@@ -865,6 +865,122 @@ console.log('copy from a week: all checks passed')
   console.log('part-timers in one go: all checks passed')
 }
 
+// leave and half days: they lie on top of the usual week for one date
+{
+  const wk = structuredClone(weeks[0])
+  const intern = coaches.find((c) => c.employment_type === 'intern' && wk.availability[c.id].filter((x) => x === 'available').length === 5)
+  const usual = structuredClone(wk.availability[intern.id])
+  const [offDay, workDay] = [R.WEEKDAYS[usual.indexOf('off')], R.WEEKDAYS.find((_, i) => usual[i] === 'available')]
+  const set = (d, s) => R.setAvailability(wk, d, intern.id, s)
+  const day = (d) => R.coachDay(wk, d, intern)
+  const quota = () => R.quotaWarnings(wk, [intern])
+  assert.deepEqual(quota(), [])
+
+  set(workDay, 'al')
+  assert.deepEqual([day(workDay), R.dayText(day(workDay))], [{ status: 'off', leave: 'al' }, 'Annual leave'])
+  assert.equal(R.placementOf(wk.days.find((d) => d.key === workDay), intern.id), undefined, 'off every venue')
+  assert.deepEqual(wk.availability[intern.id], usual, 'the usual week is untouched')
+  assert.deepEqual(quota(), [], 'leave counts as a day worked')
+  set(offDay, 'ph')
+  assert.deepEqual(quota(), [], 'but not on their usual day off')
+  set(offDay, 'off')
+  set(workDay, 'available')
+  assert.deepEqual([wk.leave, wk.availability[intern.id]], [{}, usual], 'ended: as it was')
+
+  set(workDay, 'al-am')
+  assert.deepEqual(day(workDay), { status: 'assigned', where: 'WCP', leave: 'al', half: 'am' })
+  assert.equal(R.dayText(day(workDay)), 'WCP, 10am to 2pm (½ AL)')
+  assert.deepEqual(quota(), [], 'half worked, half leave')
+  set(workDay, 'off-am')
+  assert.match(quota()[0], /3.5 weekdays \+ 1 weekend day; .* Leave counts as worked\./)
+  set('tue', 'off-am')
+  set('wed', 'off-pm')
+  set(workDay, 'available')
+  assert.deepEqual(quota(), [], 'the day off taken as two halves')
+
+  // an intern still without days off gets them around leave, and leave never becomes the usual day off
+  for (const [leave, want] of [[{ tue: 'al' }, [2, 5]], [{ wed: 'ph', sat: 'oil' }, [1, 6]], [{ tue: 'al', wed: 'al' }, [5]], [{ mon: 'off-am' }, [5]]]) {
+    const free = structuredClone(weeks[0])
+    R.clearCoaches(free)
+    free.availability[intern.id] = Array(7).fill('available')
+    for (const c of coaches) if (c.id !== intern.id && c.employment_type === 'intern') free.availability[c.id][6] = 'off'
+    free.leave = { [intern.id]: leave }
+    R.autoFill(free, coaches)
+    const got = free.availability[intern.id].flatMap((s, i) => (s === 'off' ? [i] : []))
+    assert.equal(got.length, want.length, JSON.stringify(leave))
+    if (leave.tue !== 'al' || !leave.wed) assert.ok(got[0] === want[0] || leave.mon, JSON.stringify([leave, got]))
+    if (leave.sat) assert.equal(got.at(-1), 6)
+    assert.deepEqual(free.leave[intern.id], leave)
+    assert.ok(!free.days.some((d) => leave[d.key] && !leave[d.key].includes('-') && R.placementOf(d, intern.id)), 'nobody on leave is placed')
+  }
+  // leave on one of the two days a day off can fall on: nobody is pulled off the other to make up for it
+  {
+    const gaps = structuredClone(weeks[0])
+    gaps.availability[intern.id] = Array(7).fill('available')
+    gaps.leave = { [intern.id]: { tue: 'al', sat: 'al' } }
+    const [wed, sun] = [gaps.days[2].blocks.find((b) => b.kind === 'lesson' && b.slots.length), gaps.days[6].blocks.find((b) => b.kind === 'program')]
+    for (const [k, b] of [['tue', null], ['sat', null], ['wed', wed.id], ['sun', sun.id]]) R.moveCoach(gaps, k, intern.id, b)
+    R.autoFill(gaps, coaches)
+    assert.deepEqual([R.placementOf(gaps.days[2], intern.id)?.id, R.placementOf(gaps.days[6], intern.id)?.id], [wed.id, sun.id])
+    assert.ok(gaps.availability[intern.id].every((s) => s === 'available'))
+  }
+  // days in week order however they were clicked, so a saved week reads back the same
+  const clicks = structuredClone(weeks[0])
+  for (const d of ['thu', 'tue', 'mon']) R.setAvailability(clicks, d, intern.id, 'al')
+  assert.equal(JSON.stringify(clicks.leave[intern.id]), '{"mon":"al","tue":"al","thu":"al"}')
+  // what repeats in later weeks
+  const carries = (d, s, c = intern) => R.carriesOn(clicks, d, c, s)
+  assert.deepEqual([carries('fri', 'off'), carries('fri', 'available'), carries('fri', 'al'), carries('fri', 'off-am')], [true, true, false, false])
+  assert.deepEqual([carries('mon', 'available'), carries('mon', 'off')], [false, true], 'ending leave is for that date only')
+  assert.equal(carries('fri', 'off', coaches.find((c) => c.employment_type !== 'intern')), false)
+  console.log('leave: all checks passed')
+}
+{
+  // two schools, a morning and an afternoon lesson, and as many coaches on each half day
+  const lesson = (n, time, students = 6) => ({ id: `b${n}`, kind: 'lesson', schoolId: n, name: `School ${n}`, slots: [{ time, students }], coaches: [] })
+  const team = [1, 2, 3, 4].map((n) => ({ id: n, name: `C${n}`, active: true, employment_type: 'intern', coach_level: ['advanced', 'intermediate', 'beginner', 'beginner'][n - 1] }))
+  const make = () => ({
+    id: '2026-12-21', label: '21-Dec to 27-Dec', leave: { 1: { mon: 'al-am' }, 2: { mon: 'al-am' }, 3: { mon: 'off-pm' }, 4: { mon: 'oil-pm' } },
+    availability: Object.fromEntries(team.map((c) => [c.id, ['available', 'off', 'available', 'available', 'available', 'available', 'off']])),
+    days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((key) => ({ key, label: key.toUpperCase(), date: '21-Dec', blocks: key === 'mon' ? [lesson(1, '10:30 - 11:30'), lesson(2, '15:30 - 16:30'), lesson(3, '13:30 - 14:30'), { ...lesson(4, ''), slots: [{ time: '', students: 3 }] }] : [] })),
+  })
+  const travel = Object.fromEntries(team.map((c) => [c.id, { 1: c.id < 3 ? 50 : 5, 2: c.id < 3 ? 5 : 50, 3: 1, 4: 1 }])) // the wrong half is always nearer
+  const at = (wk) => wk.days[0].blocks.map((b) => b.coaches.map((c) => c.id).toSorted())
+  const wk = make()
+  R.autoFill(wk, team, travel)
+  assert.deepEqual(at(wk), [[1, 2], [3, 4], [], []], 'only lessons wholly inside their hours, known times only')
+  assert.deepEqual(R.halfDayWarnings(wk, team), [])
+  const fixed = make()
+  R.autoFill(fixed, team, travel, [{ kind: 'fixed_coach', coach_id: 1, school_id: 2, base: null }])
+  assert.deepEqual(at(fixed), [[1, 2], [3, 4], [], []], 'a fixed coach too')
+
+  // by hand anything goes, with a warning
+  R.addCoach(wk, 'mon', 'b2', 1)
+  assert.deepEqual([wk.leave[1], wk.availability[1][0]], [{ mon: 'al-am' }, 'available'], 'still on their half day')
+  assert.deepEqual(R.halfDayWarnings(wk, team), ['MON 21-Dec: C1 only works 10am to 2pm, but School 2 is at 15:30 - 16:30.'])
+  const choices = R.coachChoices(wk, 'mon', wk.days[0].blocks[0], team)
+  assert.deepEqual(choices.map((c) => [c.coach.id, c.misses, c.blocked]), [[1, false, false], [3, true, false], [4, true, false]])
+  // copying a week leaves out whoever isn't in for the lesson
+  const copy = make()
+  assert.deepEqual([R.copyPlacements(copy, wk, team), at(copy)], [{ skipped: [], misses: ['C1 (MON) only works 10am to 2pm'], missing: [] }, [[2], [3, 4], [], []]])
+  // coaches are told about a new half day, not which kind of leave a day off is
+  const sent = structuredClone(wk)
+  wk.leave[2] = { mon: 'al-pm', tue: 'ph' }
+  assert.deepEqual(R.changedSinceSent(wk, sent, team, wk.id), ['C2'])
+  wk.leave[2] = { mon: 'oil-am', tue: 'ph' }
+  assert.deepEqual(R.changedSinceSent(wk, sent, team, wk.id), [])
+  R.setAvailability(wk, 'sat', 1, 'al-am')
+  assert.deepEqual(R.changedSinceSent(wk, sent, team, wk.id), [], 'half a day nobody is placed on is no news')
+  // the sheet: its own colour and name, half a day as 0.5
+  wk.leave[2].thu = 'al'
+  const sheet = sheetCells(buildRosterSheet(new ExcelJS.Workbook(), wk, team))
+  const row = sheet.findLast((r) => r[0].value === 'C2')
+  assert.deepEqual(row.slice(1, 5).map((c) => c.value), ['C2 AM, ½ OIL', 0.5, 'PH', ''])
+  assert.deepEqual([row[7].value, row[7].bg], ['AL', '#BDD7EE'])
+  assert.ok(sheet.some((r) => r.some((c) => String(c.value).includes('C2 AM'))), 'marked at their school')
+  console.log('half days: all checks passed')
+}
+
 // changed since it was sent: only what a coach would do differently, and undoing it counts as unchanged
 {
   const wk = structuredClone(weeks[0])

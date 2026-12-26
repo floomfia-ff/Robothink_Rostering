@@ -67,12 +67,12 @@ assert.equal(seen[0].body.get('caption'), '🔄 <b>Updated roster for 21-Dec to 
 assert.equal(noted.length, 0, 'an older page sends no week, so nothing is noted')
 
 // what was sent is noted, so the site can show it
-const week = { id: '2026-12-21', days: Array.from({ length: 7 }, () => ({ blocks: [] })), availability: { 1: ['off'] } }
+const week = { id: '2026-12-21', days: Array.from({ length: 7 }, () => ({ blocks: [] })), availability: { 1: ['off'] }, leave: { 1: { tue: 'al-am' } } }
 const sent = await call({ body: form({ week: JSON.stringify({ ...week, extra: 'x' }) }) })
 assert.equal(sent.status, 200)
 assert.equal(noted[0].url, 'https://sb.test/rest/v1/roster_sends?on_conflict=week_id')
 assert.match(noted[0].headers.Prefer, /merge-duplicates/, 'sending again replaces the note')
-assert.deepEqual(noted[0].body, { week_id: '2026-12-21', sent_at: sent.sentAt, roster: { days: week.days, availability: week.availability } })
+assert.deepEqual(noted[0].body, { week_id: '2026-12-21', sent_at: sent.sentAt, roster: { days: week.days, availability: week.availability, leave: week.leave } })
 for (const keep of [() => new Response('no', { status: 500 }), () => { throw new Error('down') }]) {
   const unnoted = await call({ body: form({ week: JSON.stringify(week) }), keep })
   assert.deepEqual([unnoted.status, unnoted.sentAt], [200, null], 'it is in the group, so never reported as not sent')
@@ -83,7 +83,7 @@ const second = await call({ body: form({ week: JSON.stringify(week) }), keep: ()
 assert.ok(second.sentAt, 'refused just after waking, kept on the second try')
 await call({ body: form({ week: JSON.stringify(week) }), telegram: () => ({ ok: false, error_code: 403, description: 'kicked' }) })
 assert.equal(noted.length, 0, 'not sent, not noted')
-for (const bad of ['', '{', 'null', JSON.stringify({ ...week, id: 'x' }), JSON.stringify({ ...week, days: [] }), JSON.stringify({ ...week, availability: null }), JSON.stringify({ ...week, pad: 'x'.repeat(500000) })]) {
+for (const bad of ['', '{', 'null', JSON.stringify({ ...week, id: 'x' }), JSON.stringify({ ...week, days: [] }), JSON.stringify({ ...week, availability: null }), JSON.stringify({ ...week, leave: 'x' }), JSON.stringify({ ...week, pad: 'x'.repeat(500000) })]) {
   assert.equal((await call({ body: form({ week: bad }) })).status, 400, bad.slice(0, 40))
   assert.equal(seen.length, 0)
 }

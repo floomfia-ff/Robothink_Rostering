@@ -14,8 +14,8 @@ const LABEL = /^\d{1,2}-[A-Z][a-z]{2} to \d{1,2}-[A-Z][a-z]{2}$/ // "21-Dec to 2
 const readWeek = (text) => {
   if (typeof text !== 'string' || text.length > MAX_WEEK) return null
   try {
-    const { id, days, availability } = JSON.parse(text)
-    return WEEK.test(id) && Array.isArray(days) && days.length === 7 && availability && typeof availability === 'object' ? { id, days, availability } : null
+    const { id, days, availability, leave = {} } = JSON.parse(text)
+    return WEEK.test(id) && Array.isArray(days) && days.length === 7 && availability && typeof availability === 'object' && leave && typeof leave === 'object' ? { id, days, availability, leave } : null
   } catch {
     return null
   }
@@ -119,7 +119,7 @@ export async function handle(req, { env, fetch }) {
       Authorization: `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`, apikey: env('SUPABASE_SERVICE_ROLE_KEY'),
       'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal',
     },
-    body: JSON.stringify({ week_id: week.id, sent_at: sentAt, roster: { days: week.days, availability: week.availability } }),
+    body: JSON.stringify({ week_id: week.id, sent_at: sentAt, roster: { days: week.days, availability: week.availability, leave: week.leave } }),
     signal: AbortSignal.timeout(8000), // the page waits 60 seconds in all
   }).then((res) => res.ok, () => false)
   // Just after waking, the database can refuse its key for about a second (see the roster function), so it is tried twice.

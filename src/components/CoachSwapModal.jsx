@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { coachChoices, needsLead } from '../lib/roster.js'
+import { coachChoices, dayText, HALVES, needsLead } from '../lib/roster.js'
 import { trapTab } from '../lib/focusTrap.js'
 import CoachChip from './CoachChip.jsx'
 
@@ -106,13 +106,14 @@ export default function CoachSwapModal() {
         <div className="overflow-y-auto px-5 py-3">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{current ? 'Replace with' : 'Choose coach'}</h3>
           <ul className="space-y-1">
-            {candidates.map(({ coach, day: s, minutes, blocked, comesIn }) => {
+            {candidates.map(({ coach, day: s, minutes, blocked, comesIn, misses }) => {
               const note = blocked
-                ? s.status === 'off' ? 'Requested off' : 'Unavailable'
+                ? dayText(s)
                 : comesIn ? 'X — will be made available'
                 : s.status === 'free' ? 'Free'
                 : s.where === 'WCP' ? 'At WCP'
                 : `At ${s.where} — ${current ? 'will swap' : 'will move'}`
+              const hours = misses && `Only works ${HALVES[s.half].hours}`
               return (
                 <li key={coach.id}>
                   <button
@@ -129,7 +130,7 @@ export default function CoachSwapModal() {
                         </span>
                       )}
                     </span>
-                    <span className={`text-xs ${blocked ? 'text-slate-500' : comesIn || (s.where && s.where !== 'WCP') ? 'text-amber-700' : 'text-emerald-700'}`}>{note}</span>
+                    <span className={`text-xs ${blocked ? 'text-slate-500' : comesIn || (s.where && s.where !== 'WCP') ? 'text-amber-700' : 'text-emerald-700'}`}>{note}{hours && <span className="block text-right text-amber-700">{hours}</span>}</span>
                   </button>
                 </li>
               )

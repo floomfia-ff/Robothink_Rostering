@@ -88,6 +88,11 @@ assert.equal(week.said[0], [
   '<b>Sun 27 Dec</b>\nNot rostered',
   'Interns report to WCP at 10am on weekdays.\n<i>As sent to the group on 20 Dec, 3:10 pm.</i>',
 ].join('\n\n'))
+// leave and half days, by the same rules as the site
+const onLeave = structuredClone(thisWeek)
+onLeave.roster.leave = { 1: { mon: 'al-pm', wed: 'phil', thu: 'ph', fri: 'off-am', sun: 'al-am' } }
+const away = (await run(world({ sends: { '2026-12-21': onLeave } }), text('/week'))).said[0]
+for (const s of ['15:30 - 16:30\nHalf day: 2pm to 6pm (½ annual leave)\nWith', 'Tue 22 Dec</b>\nOff\n', 'Wed 23 Dec</b>\nPublic holiday in lieu\n', 'today\nPublic holiday\n', 'Fri 25 Dec</b>\n📍 WCP, 10am to 2pm\nHalf day: 10am to 2pm (½ off day)\n', 'Sun 27 Dec</b>\nNot rostered\n']) assert.ok(away.includes(s), s)
 const part = await run(world({ links: { 50: 3 } }), text('/WEEK@RoboBot please'))
 assert.match(part.said[0], /<b>Tue 22 Dec<\/b>\nOff/)
 assert.match(part.said[0], /<b>Wed 23 Dec<\/b>\nNot rostered/)

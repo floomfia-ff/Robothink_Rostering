@@ -5,7 +5,7 @@ import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import SentStatus, { nameList, sentWhen } from './SentStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
-import { changedSinceSent, coachDay, hasCoaches, isValidSlotTime, leadWarnings, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
+import { changedSinceSent, coachDay, halfDayWarnings, HALVES, hasCoaches, isValidSlotTime, leadWarnings, leaveTag, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
 import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
 
@@ -64,11 +64,11 @@ const isCoachList = (cell) => cell.bold && cell.span === 1 && String(cell.value)
 async function rosterPicture(week, coaches, everyone) {
   const ws = await sheetFor(week, coaches, everyone)
   const rows = sheetCells(ws)
-  const widths = ws.columns.map((_, i) => (i === 0 ? 112 : i % 2 ? 116 : 28)) // label, then text + count for each day
+  const widths = ws.columns.map((_, i) => (i === 0 ? 112 : i % 2 ? 116 : 32)) // label, then text + count for each day
   const pen = document.createElement('canvas').getContext('2d')
   pen.font = '700 14px Figtree,Calibri,Arial,sans-serif'
   for (const row of rows) row.forEach((cell, i) => {
-    if (isCoachList(cell) && cell.value.split('/').length <= ONE_LINE) widths[i] = Math.max(widths[i], Math.ceil(pen.measureText(cell.value).width) + 10)
+    if ((isCoachList(cell) && cell.value.split('/').length <= ONE_LINE) || String(cell.value).includes('½')) widths[i] = Math.max(widths[i], Math.ceil(pen.measureText(cell.value).width) + 10)
   })
   const table = document.createElement('table')
   table.style.cssText = `width:${widths.reduce((a, b) => a + b)}px;border-collapse:collapse;table-layout:fixed;background:#fff;color:#000;font:14px Figtree,Calibri,Arial,sans-serif`
@@ -272,7 +272,7 @@ export function useWeekActions() {
   const askCopy = (from) =>
     confirm({
       title: `Copy coaches from ${from.label}?`,
-      body: `Every coach in ${week.label} is replaced by where they were in ${from.label}. Anyone OFF or X this week is left out. Undo puts this week back.`,
+      body: `Every coach in ${week.label} is replaced by where they were in ${from.label}. Anyone OFF, on leave or X this week is left out, and so is anyone whose half day misses the lesson. Undo puts this week back.`,
       confirmLabel: 'Copy coaches',
     })
   const askDelete = () =>
@@ -286,7 +286,7 @@ export function useWeekActions() {
   const badTimes = week.days.flatMap((d) =>
     d.blocks.filter((b) => b.kind === 'lesson' && b.slots.some((s) => !isValidSlotTime(s.time))).map((b) => `${d.label} ${d.date}: ${b.name} has a time in an unexpected format on the lesson plan sheet.`),
   )
-  const alerts = [...staffing, ...badTimes, ...quota]
+  const alerts = [...staffing, ...halfDayWarnings(week, Object.values(coachById)), ...badTimes, ...quota]
 
   return {
     copyPicture, send, sendError, clearSendError: () => setSendError(''), askSend, askGenerate, askClear, askCopy, askDelete, alerts,
@@ -349,7 +349,7 @@ export const coachWeek = (week, coach) =>
   week.days
     .map((d) => {
       const s = coachDay(week, d.key, coach)
-      return `${d.label} ${s.where ?? { off: 'OFF', unavailable: 'X', free: 'not placed' }[s.status]}`
+      return `${d.label} ${s.where ?? { off: leaveTag(s), unavailable: 'X', free: 'not placed' }[s.status]}${s.half ? ` ${HALVES[s.half].label} (${leaveTag(s)})` : ''}`
     })
     .join(' \u00b7 ')
 

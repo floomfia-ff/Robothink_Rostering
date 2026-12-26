@@ -279,16 +279,18 @@ export function RosterProvider({ children }) {
     addCoach: (d, b, id) => edit((w) => R.addCoach(w, d, b, id)),
     removeCoach: (d, b, i) => edit((w) => R.removeCoach(w, d, b, i)),
     setRole: (d, b, i, role) => edit((w) => R.setRole(w, d, b, i, role)),
-    // An intern's day off (or back on) carries into every later week too, so it only needs setting once.
+    // An intern's day off (or back on) carries into every later week too, so it only needs setting once. Leave and half
+    // days are for one date (see carriesOn).
     setAvailability: (d, id, s) => {
-      const intern = coachById[id]?.employment_type === 'intern'
+      const carries = R.carriesOn(week, d, coachById[id], s)
       remember()
       setRoster((r) => ({
         ...r,
         weeks: r.weeks.map((w) => {
-          if (w.archived || (w.id !== weekId && !(intern && w.id > weekId))) return w
+          if (w.archived || (w.id !== weekId && !(carries && w.id > weekId))) return w
           const copy = structuredClone(w)
-          R.setAvailability(copy, d, id, s)
+          if (w.id === weekId) R.setAvailability(copy, d, id, s)
+          else R.setUsual(copy, d, id, s) // that week's own leave stays
           return copy
         }),
       }))
@@ -345,10 +347,10 @@ export function RosterProvider({ children }) {
       const source = roster.weeks.find((w) => w.id === sourceId)
       if (busy || !source?.days) return
       const filled = structuredClone(week)
-      const { skipped, missing } = R.copyPlacements(filled, source, coaches)
+      const { skipped, misses, missing } = R.copyPlacements(filled, source, coaches)
       edit((w) => Object.assign(w, { days: filled.days, availability: filled.availability }))
       setChanges(null)
-      const left = [...skipped.map((s) => `${s} is off`), ...missing.map((s) => `${s} isn't on this week`)]
+      const left = [...skipped.map((s) => `${s} is off`), ...misses, ...missing.map((s) => `${s} isn't on this week`)]
       say(`Copied coaches from ${source.label}${left.length ? `. Not copied: ${left.join('; ')}` : ''}`, left.length > 0)
     },
     // `answer` true = "Start fresh"; anything else keeps who is already placed and fills the gaps.

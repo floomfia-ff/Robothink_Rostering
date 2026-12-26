@@ -61,6 +61,30 @@ const savedWk = L.buildWeek({ id: '2026-10-26', coaches, schools: dbSchools, pla
 assert.deepEqual(savedWk.availability['2'], ['unavailable', 'unavailable', 'unavailable', 'available', 'unavailable', 'unavailable', 'unavailable'], 'only the day they work stays available')
 assert.deepEqual(savedWk.availability['1'], lastWeek.data.availability[1], 'interns are left as saved')
 
+// leave belongs to its dates: kept on its own week, never carried into the next, and the usual days off still are
+{
+  const leave = { 1: { mon: 'al', tue: 'ph', wed: 'off-pm' }, 2: { thu: 'oil-am' } }
+  const mine = { ...lastWeek, data: { ...lastWeek.data, leave: { ...leave, 99: { mon: 'al' } } } }
+  const args = { coaches, schools: dbSchools, plan: null, planError: 'x' }
+  const same = L.buildWeek({ ...args, id: '2026-10-26', saved: mine, previous: null })
+  assert.deepEqual(same.leave, leave, 'a deleted coach is dropped')
+  assert.deepEqual(L.toStored(same).leave, leave)
+  const next = L.buildWeek({ ...args, id: '2026-11-02', saved: null, previous: mine })
+  assert.deepEqual([next.leave, next.availability['1']], [{}, lastWeek.data.availability[1]])
+  assert.deepEqual(L.buildWeek({ ...args, id: '2026-10-26', saved: lastWeek, previous: null }).leave, {}, 'saved before there was leave')
+  const jumbled = { ...mine, data: { ...mine.data, leave: { 1: { wed: 'off-pm', tue: 'ph', mon: 'al' }, 2: leave[2] } } }
+  assert.equal(JSON.stringify(L.buildWeek({ ...args, id: '2026-10-26', saved: jumbled, previous: null }).leave), JSON.stringify(leave), 'days in week order')
+  const on = (c, d) => [L.availability(same, c, d), L.leaveOn(same, c, d)]
+  assert.deepEqual(on(1, 'mon'), ['off', { leave: 'al' }])
+  assert.deepEqual(on(1, 'wed'), ['available', { leave: 'off', half: 'pm' }])
+  assert.deepEqual(on(2, 'thu'), ['available', { leave: 'oil', half: 'am' }], 'half a day in, though a part-timer is X')
+  assert.deepEqual(on(1, 'thu'), ['available', {}])
+  assert.deepEqual([L.leaveTag({}), L.leaveTag({ leave: 'phil' }), L.leaveTag({ leave: 'al', half: 'am' })], ['OFF', 'PHIL', '½ AL'])
+  const check = (l) => L.validateWeek({ ...same, leave: l }, new Set([1, 2]))
+  for (const fine of [undefined, {}, leave, ...L.LEAVE_STATES.map((s) => ({ 1: { sun: s } }))]) assert.equal(check(fine), null)
+  for (const bad of [{ 9: { mon: 'al' } }, { 1: null }, { 1: { xyz: 'al' } }, { 1: { mon: 'off' } }, { 1: { mon: 'al-xx' } }, { 1: { mon: 'available' } }, { 1: { mon: null } }, { 1: ['al'] }]) assert.equal(typeof check(bad), 'string', JSON.stringify(bad))
+}
+
 // saved decisions keep coaches, fresh counts replace stale ones
 const saved = { id: '2026-11-02', status: 'published', changed_since_publish: false,
   data: L.toStored({ ...wk, days: wk.days.map((d) => d.key !== 'thu' ? d :

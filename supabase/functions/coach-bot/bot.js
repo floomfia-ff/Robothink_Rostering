@@ -2,7 +2,7 @@
 // pretend Telegram and database; index.ts plugs in the real ones.
 //
 // The bot token is part of every Telegram address. Never log or return an address, or an error that may quote one.
-import { addDays, currentMonday, weekShell } from '../roster/logic.js'
+import { addDays, availability, currentMonday, DAY_KEYS, HALVES, LEAVE, leaveOn, weekShell } from '../roster/logic.js'
 
 const COMMANDS = [['week', 'Your days this week'], ['next', 'Your days next week'], ['name', 'Change which coach you are']]
 const HELP = COMMANDS.map(([c, what]) => `/${c} ${what}`).join('\n')
@@ -13,12 +13,14 @@ const spaced = (label) => label.replaceAll('-', ' ') // "28-Dec to 3-Jan" -> "28
 
 // Where the coach is that day, from the copy that was sent. The same rules as coachDay() on the site.
 const dayOf = (roster, i, coach) => {
-  const state = roster.availability[coach.id]?.[i] ?? 'unavailable'
-  if (state === 'off') return { off: true }
+  const state = availability(roster, coach.id, DAY_KEYS[i])
+  const { leave = 'off', half } = leaveOn(roster, coach.id, DAY_KEYS[i])
+  if (state === 'off') return { off: leave === 'off' ? 'Off' : LEAVE[leave][1] }
   if (state !== 'available') return {} // X, or not on the roster when it was sent: only a real day off may say Off
   const block = roster.days[i].blocks.find((b) => b.coaches.some((c) => c.id === coach.id))
-  if (block) return { block }
-  return coach.employment_type === 'intern' && i < 5 ? { wcp: true } : {}
+  const part = half && { hours: HALVES[half].hours, leave: LEAVE[leave][1].toLowerCase() }
+  if (block) return { block, part }
+  return coach.employment_type === 'intern' && i < 5 ? { wcp: true, part } : {}
 }
 
 export function weekText(id, sent, coach, coaches, today) {
@@ -28,14 +30,15 @@ export function weekText(id, sent, coach, coaches, today) {
   const names = new Map(coaches.map((c) => [c.id, c.name]))
   const role = (c) => ({ lead: ' (Lead)', shadow: ' (Shadow)' })[c.role] ?? ''
   const days = week.days.map((_, i) => dayOf(sent.roster, i, coach))
-  const lines = days.map(({ block, wcp, off }, i) => {
+  const lines = days.map(({ block, wcp, off, part }, i) => {
     const date = addDays(id, i)
     const { label, date: short } = week.days[i]
     const head = `<b>${label[0]}${label.slice(1).toLowerCase()} ${spaced(short)}</b>${date === today ? ' · today' : ''}`
-    if (!block) return `${head}\n${wcp ? '📍 WCP, 10am' : off ? 'Off' : 'Not rostered'}`
+    const half = part && `Half day: ${part.hours} (½ ${part.leave})`
+    if (!block) return [head, wcp ? `📍 WCP, ${part ? part.hours : '10am'}` : off || 'Not rostered', half].filter(Boolean).join('\n')
     const others = block.coaches.filter((c) => c.id !== coach.id).map((c) => safe(names.get(c.id) ?? '?') + role(c))
     const times = block.slots.map((s) => s.time).filter(Boolean).join(', ') || (block.kind === 'lesson' ? 'Time not on the lesson plan yet' : '')
-    return [head, `📍 ${safe(block.name)}${role(block.coaches.find((c) => c.id === coach.id))}`, times && `🕒 ${safe(times)}`, others.length && `With ${others.join(', ')}`].filter(Boolean).join('\n')
+    return [head, `📍 ${safe(block.name)}${role(block.coaches.find((c) => c.id === coach.id))}`, times && `🕒 ${safe(times)}`, half, others.length && `With ${others.join(', ')}`].filter(Boolean).join('\n')
   })
   const intern = coach.employment_type === 'intern'
   if (!days.some((d) => d.block || d.wcp || d.off)) return `${title}\n\nYou're not on the roster for these dates.`

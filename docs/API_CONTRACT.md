@@ -23,7 +23,7 @@ If you need a different shape, tell the UI owner and update this file in the sam
 | `planError` | Text when the lesson plan sheet could not be read, otherwise `null`. Everything else still loads. |
 | `unmatchedSchools` | Names of active schools in the database that are not on the sheet (check the spelling). |
 | `weeks` | Every saved week, plus the current week (Singapore time) if it is not saved yet. |
-| `sent` | `{ weekId: { at, days, availability } }`: what the coaches were last sent for each recent week, written by `send-roster`. A week with no entry has no send on record (weeks sent before 24 Dec 2026 have none). |
+| `sent` | `{ weekId: { at, days, availability, leave } }`: what the coaches were last sent for each recent week, written by `send-roster`. A week with no entry has no send on record (weeks sent before 24 Dec 2026 have none). |
 | `travelTimes` | `{ coachId: { schoolId: minutes } }` by public transport from the coach's MRT to the school, OneMap, a Tuesday at 2pm. Only times still matching the coach's MRT and the school's postcode; `null` = no route. |
 | `unrecognisedStations` | Coach ids whose MRT OneMap could not find (fix the spelling, then work the times out again). |
 
@@ -70,7 +70,8 @@ If you need a different shape, tell the UI owner and update this file in the sam
   "status": "draft",
   "changedSincePublish": false,
   "days": [Day × 7, mon → sun],
-  "availability": { "12": ["available", "off", "available", "available", "available", "available", "off"] }
+  "availability": { "12": ["available", "off", "available", "available", "available", "available", "off"] },
+  "leave": { "12": { "wed": "al", "thu": "off-am" } }
 }
 ```
 
@@ -79,7 +80,8 @@ If you need a different shape, tell the UI owner and update this file in the sam
 | `id` | Monday's date, `YYYY-MM-DD`. |
 | `status` | `"draft"` or `"published"`. Only the publish endpoint changes it. |
 | `changedSincePublish` | `true` when a published week was saved again and not republished. |
-| `availability[coachId]` | Keyed by the coach id **as a string**. 7 values, Mon → Sun: `"available"`, `"off"` (requested off), `"unavailable"` (X). |
+| `availability[coachId]` | Keyed by the coach id **as a string**. 7 values, Mon → Sun: `"available"`, `"off"` (requested off), `"unavailable"` (X). An intern's usual week: it carries into later weeks. |
+| `leave[coachId]` | Leave and half days, on top of `availability` for that date only; never carried over. Keyed by coach id, then day: `al` annual leave, `ph` public holiday, `oil` off in lieu, `phil` public holiday in lieu. Add `-am` (works 10am to 2pm) or `-pm` (works 2pm to 6pm) for half a day; half a plain day off is `off-am` / `off-pm`. Optional in a `PUT`; missing means none. |
 
 A week that has never been saved is a draft with no coaches. Its weekend programmes (without coaches)
 and availability are copied from the most recent earlier saved week; with none, each weekend day has
@@ -238,7 +240,7 @@ The UI shows the message in red next to the page title, keeps the admin's unsave
 | Status | When |
 |---|---|
 | `401` | Missing or wrong code: "Roster code not accepted." Nothing is read or saved. |
-| `400` | Body is not a JSON object; nothing to update; employment type not `intern` / `part-timer`; MRT station not text; can lead not true / false; rule kind unknown; rule value not a whole number 1–20; unknown coach or school in a rule; that coach already fixed at that school; rule active not true / false; non-blank address without a 6-digit postal code; week id not a Monday; body week id differs from the address; week not 7 days Monday first; "Every day needs blocks, and every block needs coaches."; lesson `schoolId` not a whole number; unknown coach id; role not `lead` / `coach` / `shadow`; availability not 7 values of `available` / `off` / `unavailable`. |
+| `400` | Body is not a JSON object; nothing to update; employment type not `intern` / `part-timer`; MRT station not text; can lead not true / false; rule kind unknown; rule value not a whole number 1–20; unknown coach or school in a rule; that coach already fixed at that school; rule active not true / false; non-blank address without a 6-digit postal code; week id not a Monday; body week id differs from the address; week not 7 days Monday first; "Every day needs blocks, and every block needs coaches."; lesson `schoolId` not a whole number; unknown coach id; role not `lead` / `coach` / `shadow`; availability not 7 values of `available` / `off` / `unavailable`; leave with an unknown coach, day or value. |
 | `404` | "No such coach." / "No such school." / "No such base."; publishing a week that was never saved ("Save the week before publishing it."); any other path. |
 | `409` | `PUT /weeks/:id`: someone else saved that week since this page last read it. The page doesn't retry; it keeps the edit on screen and offers "Load latest". |
 | `500` | The function is missing a secret, or the database failed. The message says which. |

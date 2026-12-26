@@ -1,22 +1,22 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { coachDay, dayTotals, todayIndex } from '../lib/roster.js'
+import { coachDay, dayText, dayTotals, HALVES, LEAVE, leaveTag, todayIndex } from '../lib/roster.js'
 import { GRID_COLS } from './WeeklyGrid.jsx'
+import { DayOffMenu, LEAVE_TONE } from './DayOff.jsx'
 import { ChevronDown } from './coachIcons.jsx'
 
-const NEXT = { available: 'off', off: 'unavailable', unavailable: 'available' }
 // Working days stand out; empty days are pale so they fade back.
 const CELL = {
   assigned: { text: '', cls: 'bg-emerald-50 text-emerald-800' },
   free: { text: '–', cls: 'bg-amber-50 text-amber-700' },
-  off: { text: 'OFF', cls: 'bg-slate-100 text-slate-500' },
   unavailable: { text: 'X', cls: 'bg-slate-200/70 text-slate-400' },
 }
 const LEGEND = [
-  ['assigned', 'Toa Payoh', 'placed (venue shown)'],
-  ['free', '–', 'available, not placed'],
-  ['off', 'OFF', 'requested off'],
-  ['unavailable', 'X', 'unavailable'],
+  ['Toa Payoh', 'placed (venue shown)', CELL.assigned.cls],
+  ['–', 'available, not placed', CELL.free.cls],
+  ...Object.entries(LEAVE).map(([k, [short, label]]) => [short, label.toLowerCase(), LEAVE_TONE[k]]),
+  ['½', 'half day', LEAVE_TONE.off],
+  ['X', 'unavailable', CELL.unavailable.cls],
 ]
 
 // "MBR Toa Payoh (Thu)" → "Toa Payoh": the brand is the same for most schools and the day is the column.
@@ -65,16 +65,16 @@ export default function AvailabilityPanel() {
         />
       )}
 
-      {/* Title and legend first, so OFF / X / – are clear before reading the table. */}
+      {/* Title and legend first, so OFF / AL / X / – are clear before reading the table. */}
       <div className="col-span-8 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-white px-2 py-1.5">
         <h2 className={`${STICKY_NAME} bg-white pr-2 text-sm font-bold text-slate-900`}>Coach availability</h2>
-        {LEGEND.map(([k, sample, label]) => (
-          <span key={k} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-            <span className={`rounded px-1.5 py-px text-[10px] font-semibold ${CELL[k].cls}`}>{sample}</span>
+        {LEGEND.map(([sample, label, tone]) => (
+          <span key={sample} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+            <span className={`rounded px-1.5 py-px text-[10px] font-semibold ${tone}`}>{sample}</span>
             {label}
           </span>
         ))}
-        <span className="text-[11px] text-slate-400">· Click a cell to change availability.</span>
+        <span className="text-[11px] text-slate-400">· Click a cell to change it.</span>
       </div>
 
       {/* Day headers stay in view while scrolling down the table. Kept under today's outline (z-10), or they hide its top edge. */}
@@ -104,7 +104,8 @@ export default function AvailabilityPanel() {
 
 // foldIdle: coaches who are X all seven days are tucked into one line, shown on request.
 function Group({ title, list, foldIdle = false }) {
-  const { week, setAvailability } = useRoster()
+  const { week } = useRoster()
+  const [menu, setMenu] = useState(null) // { coach, day, cell }: the cell whose choices are open
   const [showIdle, setShowIdle] = useState(false)
   const idle = foldIdle ? list.filter((c) => week.days.every((d) => coachDay(week, d.key, c).status === 'unavailable')) : []
   const shown = showIdle ? list : list.filter((c) => !idle.includes(c))
@@ -119,24 +120,28 @@ function Group({ title, list, foldIdle = false }) {
           <div data-coach-row className={`${STICKY_NAME} truncate border-t border-slate-200 bg-slate-50 px-2 py-0.5 text-[13px] leading-5 text-slate-800`}>{coach.name}</div>
           {week.days.map((d) => {
             const s = coachDay(week, d.key, coach)
-            const cell = CELL[s.status]
-            const raw = s.status === 'assigned' || s.status === 'free' ? 'available' : s.status
+            const off = s.status === 'off'
+            const half = HALVES[s.half]?.label
             return (
               <button
                 key={d.key}
                 type="button"
-                onClick={() => setAvailability(d.key, coach.id, NEXT[raw])}
-                title={s.where ? `${coach.name}: ${s.where}` : `${coach.name}: ${s.status}`}
-                aria-label={`${coach.name} ${d.label}: ${s.where ?? s.status}. Click to change.`}
-                className={`flex items-center justify-between gap-1 border-t border-l border-slate-200 px-2 py-0.5 leading-5 hover:brightness-95 ${cell.cls}`}
+                aria-haspopup="dialog"
+                onClick={(e) => setMenu({ coach, day: d, cell: e.currentTarget })}
+                title={`${coach.name}: ${dayText(s)}`}
+                aria-label={`${coach.name} ${d.label}: ${dayText(s)}. Click to change.`}
+                className={`flex items-center justify-between gap-1 border-t border-l border-slate-200 px-2 py-0.5 leading-5 hover:brightness-95 ${menu?.coach.id === coach.id && menu.day.key === d.key ? 'outline-2 -outline-offset-2 outline-blue-600' : ''} ${off ? LEAVE_TONE[s.leave ?? 'off'] : CELL[s.status].cls}`}
               >
-                <span className="truncate font-medium">{s.where ? shortVenue(s.where) : ''}</span>
-                {cell.text && <span className="shrink-0 font-semibold">{cell.text}</span>}
+                <span className="flex min-w-0 flex-1 gap-1 font-medium"><span className="truncate">{s.where && shortVenue(s.where)}</span>{half}</span>
+                {s.half
+                  ? <span className={`shrink-0 rounded px-1 text-[10px] leading-4 font-bold ${LEAVE_TONE[s.leave]}`}>{leaveTag(s)}</span>
+                  : <span className="shrink-0 font-semibold">{off ? leaveTag(s) : CELL[s.status].text}</span>}
               </button>
             )
           })}
         </div>
       ))}
+      {menu && <DayOffMenu key={`${menu.coach.id}-${menu.day.key}`} {...menu} onClose={() => setMenu(null)} />}
       {idle.length > 0 && (
         <div className="col-span-8 border-t border-slate-200 bg-slate-50 px-2 py-1.5">
           <button

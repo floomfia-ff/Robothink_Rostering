@@ -162,6 +162,13 @@ await new Promise((r) => setTimeout(r, 20)) // an unhandled rejection would stop
   assert.equal(api.isNews(await api.fetchRoster('old')), false, 'opening an older week is not news')
 }
 
+// a part-timer's X or not follows from their placements, so the server's own answer to a booking is not news; the rest is
+{
+  const make = (part, intern = 'off') => ({ coaches: [{ id: 1, employment_type: 'intern' }, { id: 2, employment_type: 'part-timer' }], weeks: [{ id: 'old', archived: true }, { id: 'a', availability: { 1: [intern], 2: [part] } }], sent: {} })
+  api.adoptRoster(make('unavailable'))
+  assert.deepEqual([make('available'), make('unavailable'), make('off'), make('available', 'available')].map(api.isNews), [false, false, true, true])
+}
+
 // sending the roster to Telegram goes to its own function, next to the roster one
 {
   let asked
@@ -169,15 +176,15 @@ await new Promise((r) => setTimeout(r, 20)) // an unhandled rejection would stop
     asked = { url: String(url), method, body }
     return Response.json({ sent: true, sentAt: '2026-12-24T07:10:00.120Z' })
   }
-  const week = { id: '2026-12-21', label: '21-Dec to 27-Dec', days: [], availability: { 1: ['off'] }, updatedAt: 'x' }
+  const week = { id: '2026-12-21', label: '21-Dec to 27-Dec', days: [], availability: { 1: ['off'] }, leave: { 1: { tue: 'al' } }, updatedAt: 'x' }
   const noted = await api.sendRoster(new Blob(['%PDF-']), week, true)
-  assert.deepEqual(noted, { at: '2026-12-24T07:10:00.120Z', days: [], availability: week.availability })
-  assert.deepEqual(JSON.parse(asked.body.get('week')), { id: week.id, days: [], availability: week.availability })
+  assert.deepEqual(noted, { at: '2026-12-24T07:10:00.120Z', days: [], availability: week.availability, leave: week.leave })
+  assert.deepEqual(JSON.parse(asked.body.get('week')), { id: week.id, days: [], availability: week.availability, leave: week.leave })
   // the database's own copy: another way to write the time, its fields in another order
   const theirs = (sent) => api.isNews({ coaches: [], weeks: [], sent })
   api.adoptRoster({ coaches: [], weeks: [], sent: {} })
   await api.sendRoster(new Blob(['%PDF-']), week, true)
-  assert.equal(theirs({ '2026-12-21': { availability: {}, days: [], at: '2026-12-24T07:10:00.12+00:00' } }), false, 'your own send is not news')
+  assert.equal(theirs({ '2026-12-21': { availability: {}, days: [], leave: {}, at: '2026-12-24T07:10:00.12+00:00' } }), false, 'your own send is not news')
   assert.equal(theirs({ '2026-12-21': { at: '2026-12-24T08:00:00+00:00' } }), true, "someone else's is")
   globalThis.fetch = async () => Response.json({ sent: true, sentAt: null })
   assert.equal(await api.sendRoster(new Blob([]), week, false), null, 'sent, but not noted')

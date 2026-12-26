@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
+import { HALVES, leaveOn } from '../lib/roster.js'
 
 const ROLE_BADGE = {
   lead: { mark: '*', title: 'Lead coach', cls: 'bg-amber-400 text-amber-950' },
@@ -10,10 +11,11 @@ const ROLE_BADGE = {
 // With dayKey it can be dragged to another venue on the same day.
 // "Find coach" rings the picked coach and fades the rest; Auto-Generate rings what it added in green.
 export default function CoachChip({ coach, role = 'coach', onClick, dayKey, blockId }) {
-  const { highlight, changes, dragging, setDragging, swapCoaches, coachById } = useRoster()
+  const { week, highlight, changes, dragging, setDragging, swapCoaches, coachById } = useRoster()
   // A week can name a coach who has since been removed from the roster. Show that rather than crash the page.
   if (!coach) return <span className="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-400">Unknown coach</span>
   const badge = ROLE_BADGE[role]
+  const half = dayKey && HALVES[leaveOn(week, coach.id, dayKey).half]
   const changed = changes?.keys.has(`${blockId}:${coach.id}`)
   // While another coach from the same day is dragged, this chip is a drop target: dropping swaps the two.
   const canSwap = dayKey && dragging?.dayKey === dayKey && dragging.coachId !== coach.id
@@ -59,7 +61,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
     onDragEnd: () => setDragging(null),
     ...swapTarget,
   }
-  const title = `${badge?.title ?? 'Coach'}${changed ? ' · added by Auto-Generate' : ''}${dayKey ? ' — drag to move' : ''}${onClick ? ', click to swap' : ''}`
+  const title = `${badge?.title ?? 'Coach'}${half ? ` · half day, ${half.hours}` : ''}${changed ? ' · added by Auto-Generate' : ''}${dayKey ? ' — drag to move' : ''}${onClick ? ', click to swap' : ''}`
   const content = (
     <>
       {swapping && <span aria-hidden="true">⇄</span>}
@@ -69,6 +71,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
         </span>
       )}
       {coach.name}
+      {half && <span className="text-[10px] font-bold opacity-70">{half.label}</span>}
       {coachById[coach.id]?.active === false && ' (inactive)'}
     </>
   )

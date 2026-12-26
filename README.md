@@ -40,10 +40,11 @@ weekends. This site is where the admin builds that weekly roster:
 1. **Open the week.** Use the ← → arrows or the week picker. **New Week** lets you pick any date and adds that
    week (Monday to Sunday). Weeks older than 8 weeks load when you open them, so the site stays fast as weeks
    pile up.
-2. **Check days off.** In the **Coach availability** table under the roster, click a coach's day to cycle
-   available → OFF → X. An intern's change carries into every later week. The legend sits next to the table's title:
-   a venue name means placed there (hover for the full name), **–** available but not placed, **OFF** requested off,
-   **X** unavailable. Part-timers who are X all week are folded away; **Show all part-timers** opens them.
+2. **Check days off and leave.** In the **Coach availability** table under the roster, click a coach's day and pick:
+   working, **OFF**, **AL** annual leave, **PH** public holiday, **OIL** off in lieu, **PHIL** public holiday in lieu, or
+   **X** unavailable. For half a day, first pick the half they work: AM (10am to 2pm) or PM (2pm to 6pm). Working, OFF
+   and X carry into every later week for an intern; leave and half days are for that date only. Leave counts as a day
+   worked in the warnings. A venue name means placed there (hover for the full name), **–** available but not placed. Part-timers who are X all week are folded away; **Show all part-timers** opens them.
 3. **Click ✨ Auto-Generate Draft.** It fills the weekday schools and weekend programmes. New placements get a
    green ring so you can see what changed.
 4. **Fix anything by hand.** Drag a coach chip to another school, drop it on another coach to swap the two, click a

@@ -18,7 +18,8 @@ export function isValidSlotTime(time) {
   return !!m && m[1] + m[2] < m[3] + m[4]
 }
 export { isValidAddress } from '../../supabase/functions/roster/logic.js'
-import { addDays } from '../../supabase/functions/roster/logic.js'
+import { addDays, availability, HALVES, LEAVE, LEAVE_STATES, leaveInOrder, leaveOn, leaveTag } from '../../supabase/functions/roster/logic.js'
+export { availability, HALVES, LEAVE, LEAVE_STATES, leaveOn, leaveTag } from '../../supabase/functions/roster/logic.js'
 
 // Which day of this week is today in Singapore (0 = Monday); -1 when this isn't the current week.
 export const singaporeToday = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
@@ -43,8 +44,15 @@ export function venueList(roster) {
   return [...list('school', (roster.schools ?? []).filter((s) => s.active)), ...list('base', roster.bases ?? [])]
 }
 
-export const availability = (week, coachId, dayKey) =>
-  week.availability[coachId]?.[dayIndex(week, dayKey)] ?? 'unavailable'
+// Lesson times a coach on a half day isn't in for. A weekend programme or OTHERS runs all day, so half of it is fine.
+const missedTimes = (week, dayKey, coachId, block) => {
+  const { from, to } = HALVES[leaveOn(week, coachId, dayKey).half] ?? {}
+  if (!from || block.kind !== 'lesson') return []
+  return block.slots.map((s) => s.time).filter((t) => isValidSlotTime(t) && (t.trim().slice(0, 5) < from || t.trim().slice(-5) > to))
+}
+// Auto-Generate and copying a week only send them where they are in for every lesson, so not where a time is unknown.
+const inHours = (week, dayKey, coachId, block) =>
+  !leaveOn(week, coachId, dayKey).half || block.kind !== 'lesson' || (block.slots.length > 0 && block.slots.every((s) => isValidSlotTime(s.time)) && !missedTimes(week, dayKey, coachId, block).length)
 
 // 1 when a weekday lesson has students today, else 0. How many coaches it gets comes from the Rules tab (see autoFill).
 const mostStudents = (block) => Math.max(0, ...block.slots.map((s) => Number(s.students) || 0))
@@ -94,24 +102,30 @@ export function dayTotals(week, dayKey, coaches) {
   }
 }
 
-// 'assigned' | 'free' | 'off' | 'unavailable', plus where they are.
+// 'assigned' | 'free' | 'off' | 'unavailable', plus where they are and any leave (see leaveOn).
 export function coachDay(week, dayKey, coach) {
   const status = availability(week, coach.id, dayKey)
-  if (status !== 'available') return { status }
+  const leave = leaveOn(week, coach.id, dayKey)
+  if (status !== 'available') return { status, ...leave }
   const block = placementOf(getDay(week, dayKey), coach.id)
-  if (block) return { status: 'assigned', where: block.name }
-  if (isWorking(week, dayKey, coach)) return { status: 'assigned', where: 'WCP' }
-  return { status: 'free' }
+  if (block) return { status: 'assigned', where: block.name, ...leave }
+  if (isWorking(week, dayKey, coach)) return { status: 'assigned', where: 'WCP', ...leave }
+  return { status: 'free', ...leave }
 }
 
+// That day in words: "MBR Dover", "Annual leave", "WCP, 10am to 2pm (½ AL)".
+export const dayText = (s) =>
+  s.status === 'off' ? LEAVE[s.leave ?? 'off'][1]
+    : (s.where ?? { unavailable: 'Not available', free: 'Free' }[s.status]) + (s.half ? `, ${HALVES[s.half].hours} (${leaveTag(s)})` : '')
+
 // Names of the coaches whose week is different from what they were sent: where they are, their role, the lesson times,
-// or whether they work that day. Days already over don't count, nor do student numbers and builds, which move on the
+// or whether they work that day, and which half. Days already over don't count, nor do student numbers and builds, which move on the
 // lesson plan all the time.
 export function changedSinceSent(week, sent, coaches, today = singaporeToday()) {
   const told = (w, day, coach) => {
     const s = coachDay(w, day.key, coach)
     const block = s.status === 'assigned' ? placementOf(day, coach.id) : undefined
-    return { place: JSON.stringify([s.where ?? '', block?.coaches.find((c) => c.id === coach.id).role, !!block?.noLesson]), times: block && !block.unread ? block.slots.map((x) => x.time).join() : null }
+    return { place: JSON.stringify([s.where ?? '', (s.where && s.half) ?? '', block?.coaches.find((c) => c.id === coach.id).role, !!block?.noLesson]), times: block && !block.unread ? block.slots.map((x) => x.time).join() : null }
   }
   return coaches.filter((coach) => week.days.some((day, i) => {
     if (addDays(week.id, i) < today) return false
@@ -124,16 +138,17 @@ export function changedSinceSent(week, sent, coaches, today = singaporeToday()) 
 // Everyone who could join `block` that day: free or at WCP first, then coaches at other venues, then part-timers who are
 // X, then those who can't come (`blocked`). A part-timer is X until someone books them, so picking one is what makes them
 // available (`comesIn`); an intern's X carries into later weeks, so that is changed on its own. For a lesson, the nearest
-// first within each; `minutes` is the travel time, missing when unknown.
+// first within each; `minutes` is the travel time, missing when unknown. `misses`: on a half day, and not in for all of it.
 export function coachChoices(week, dayKey, block, coaches, travelTimes = {}) {
-  const order = (c) => (c.blocked ? 3 : c.comesIn ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
+  const order = (c) => (c.blocked ? 3 : c.comesIn || c.misses ? 2 : c.day.status === 'free' || c.day.where === 'WCP' ? 0 : 1)
   const far = (c) => c.minutes ?? Infinity
   return coaches
     .filter((c) => !block.coaches.some((x) => x.id === c.id))
     .map((coach) => {
       const day = coachDay(week, dayKey, coach)
       const comesIn = day.status === 'unavailable' && coach.employment_type !== 'intern'
-      return { coach, day, comesIn, blocked: day.status === 'off' || (day.status === 'unavailable' && !comesIn), minutes: block.kind === 'lesson' ? travelTimes[coach.id]?.[block.schoolId] : undefined }
+      const misses = missedTimes(week, dayKey, coach.id, block).length > 0
+      return { coach, day, comesIn, misses, blocked: day.status === 'off' || (day.status === 'unavailable' && !comesIn), minutes: block.kind === 'lesson' ? travelTimes[coach.id]?.[block.schoolId] : undefined }
     })
     .sort((a, b) => order(a) - order(b) || (far(a) === far(b) ? 0 : far(a) - far(b)))
 }
@@ -202,6 +217,15 @@ export function staffWarnings(week, everyone, rules = [], today = singaporeToday
   return [...empty, ...noClass, ...short]
 }
 
+// Coaches on a half day who were put at a lesson they aren't in for.
+export function halfDayWarnings(week, coaches) {
+  return week.days.flatMap((d) => d.blocks.flatMap((b) => (b.noLesson ? [] : b.coaches.flatMap(({ id }) => {
+    const times = missedTimes(week, d.key, id, b)
+    const coach = times.length && coaches.find((c) => c.id === id)
+    return coach ? [`${d.label} ${d.date}: ${coach.name} only works ${HALVES[leaveOn(week, id, d.key).half].hours}, but ${b.name} is at ${times.join(', ')}.`] : []
+  }))))
+}
+
 // The centre (WCP / DV) a coach is fixed at on this day, if any.
 export const centreFor = (centre, coachId, dayKey) => centre.find((r) => r.coach_id === coachId && r.days.includes(dayKey))?.base
 
@@ -245,18 +269,27 @@ function centreWarnings(week, coaches, rules) {
   }))
 }
 
+// How much of a day counts towards an intern's quota: half for half a day OFF. Other leave stands in for a day they
+// would have worked, so it counts as worked, but not on their usual day off.
+function dayWorked(week, dayKey, coach) {
+  const { leave, half } = leaveOn(week, coach.id, dayKey)
+  const part = half ? 0.5 : 1
+  const paid = leave && leave !== 'off' && week.availability[coach.id]?.[dayIndex(week, dayKey)] === 'available'
+  return (isWorking(week, dayKey, coach) ? part : 0) + (paid ? part : 0)
+}
+
 export function quotaWarnings(week, coaches) {
   return coaches
     .filter((c) => c.employment_type === 'intern')
     .map((c) => {
-      const worked = week.days.filter((d) => isWorking(week, d.key, c))
-      const weekdays = worked.filter((d) => !isWeekend(d.key)).length
-      const weekend = worked.length - weekdays
+      const total = (days) => days.reduce((n, d) => n + dayWorked(week, d.key, c), 0)
+      const weekdays = total(week.days.filter((d) => !isWeekend(d.key)))
+      const weekend = total(week.days.filter((d) => isWeekend(d.key)))
       if (weekdays === INTERN_QUOTA.weekdays && weekend === INTERN_QUOTA.weekend) {
-        const off = week.days.find((d) => !isWeekend(d.key) && !worked.includes(d)).key
-        return INTERN_WEEKDAY_OFF.includes(off) ? null : `Intern ${c.name}'s weekday off is ${DAY_NAMES[off]}; it must be Tuesday or Wednesday.`
+        const off = week.days.find((d) => !isWeekend(d.key) && !dayWorked(week, d.key, c))?.key // none when it was taken as two halves
+        return !off || INTERN_WEEKDAY_OFF.includes(off) ? null : `Intern ${c.name}'s weekday off is ${DAY_NAMES[off]}; it must be Tuesday or Wednesday.`
       }
-      return `Intern ${c.name} is assigned to ${weekdays} weekday${weekdays === 1 ? '' : 's'} + ${weekend} weekend day${weekend === 1 ? '' : 's'}; needs ${INTERN_QUOTA.weekdays} weekdays + ${INTERN_QUOTA.weekend} weekend.`
+      return `Intern ${c.name} is assigned to ${weekdays} weekday${weekdays === 1 ? '' : 's'} + ${weekend} weekend day${weekend === 1 ? '' : 's'}; needs ${INTERN_QUOTA.weekdays} weekdays + ${INTERN_QUOTA.weekend} weekend.${week.leave?.[c.id] ? ' Leave counts as worked.' : ''}`
     })
     .filter(Boolean)
 }
@@ -305,12 +338,13 @@ export const withCoach = (weeks, coach) => weeks.map((w) => (w.archived ? w
   : { ...w, availability: { ...w.availability, [coach.id]: Array(7).fill(coach.employment_type === 'intern' ? 'available' : 'unavailable') } }))
 
 // "Copy from a week": `week` (a clone) gets `source`'s placements and roles instead of its own. Lessons match
-// by preschool, weekend programmes and OTHERS by name. Interns who are OFF / X that day are left out; part-timers
-// are X on every day they aren't placed, so copying one in makes them available that day. Returns what was left
+// by preschool, weekend programmes and OTHERS by name. Interns who are OFF / X that day are left out, and so is anyone
+// whose half day misses the lesson; part-timers are X on every day they aren't placed, so copying one in makes them available that day. Returns what was left
 // out, as "Name (MON)" for coaches and "Venue (MON)" for a venue this week doesn't have or has No Lesson.
 export function copyPlacements(week, source, coaches) {
   const byId = Object.fromEntries(coaches.map((c) => [c.id, c]))
   const skipped = []
+  const misses = []
   const missing = []
   clearCoaches(week)
   for (const day of week.days) {
@@ -325,20 +359,22 @@ export function copyPlacements(week, source, coaches) {
       for (const c of s.coaches) {
         const coach = byId[c.id]
         if (!coach || seen.has(c.id)) continue
-        if (availability(week, c.id, day.key) !== 'available') {
-          if (coach.employment_type === 'intern' || availability(week, c.id, day.key) === 'off') {
-            skipped.push(`${coach.name} (${day.label})`)
-            continue
-          }
-          week.availability[c.id] ??= Array(week.days.length).fill('unavailable')
-          week.availability[c.id][dayIndex(week, day.key)] = 'available'
+        const state = availability(week, c.id, day.key)
+        if (state === 'off' || (state !== 'available' && coach.employment_type === 'intern')) {
+          skipped.push(`${coach.name} (${day.label})`)
+          continue
         }
+        if (!inHours(week, day.key, c.id, b)) {
+          misses.push(`${coach.name} (${day.label}) only works ${HALVES[leaveOn(week, c.id, day.key).half].hours}`)
+          continue
+        }
+        comeIn(week, day.key, c.id)
         seen.add(c.id)
         b.coaches.push({ id: c.id, role: c.role })
       }
     }
   }
-  return { skipped, missing }
+  return { skipped, misses, missing }
 }
 
 // No Lesson frees the coaches (interns fall back to WCP).
@@ -361,6 +397,7 @@ function findSlot(day, coachId) {
 
 // Whoever is placed on a day is in that day: an X part-timer becomes available by being picked.
 const comeIn = (week, dayKey, coachId) => {
+  if (availability(week, coachId, dayKey) === 'available') return // in already, maybe for half a day
   week.availability[coachId] ??= Array(week.days.length).fill('unavailable')
   week.availability[coachId][dayIndex(week, dayKey)] = 'available'
 }
@@ -432,10 +469,30 @@ export function setRole(week, dayKey, blockId, index, role) {
   block.coaches[index].role = role
 }
 
-// Setting a coach OFF / X also takes them off that day's venues.
-export function setAvailability(week, dayKey, coachId, status) {
+// The coach's usual week: 'available', 'off' or 'unavailable'. Leave that day stays on top of it.
+export function setUsual(week, dayKey, coachId, status) {
   week.availability[coachId][dayIndex(week, dayKey)] = status
-  if (status === 'available') return
+  takeOff(week, dayKey, coachId)
+}
+
+// An intern's usual day also changes in every later week. Picking the usual state again on a day of leave only ends that leave.
+export const carriesOn = (week, dayKey, coach, status) =>
+  coach?.employment_type === 'intern' && !LEAVE_STATES.includes(status) &&
+  !(leaveOn(week, coach.id, dayKey).leave && week.availability[coach.id]?.[dayIndex(week, dayKey)] === status)
+
+// Any of the above, which also ends leave that day, or one of LEAVE_STATES for this date only.
+export function setAvailability(week, dayKey, coachId, status) {
+  const { [dayKey]: _, ...mine } = week.leave?.[coachId] ?? {}
+  if (LEAVE_STATES.includes(status)) mine[dayKey] = status
+  const { [coachId]: __, ...others } = week.leave ?? {}
+  week.leave = Object.keys(mine).length ? { ...others, [coachId]: leaveInOrder(mine) } : others
+  if (LEAVE_STATES.includes(status)) takeOff(week, dayKey, coachId)
+  else setUsual(week, dayKey, coachId, status)
+}
+
+// Someone who isn't in leaves that day's venues.
+function takeOff(week, dayKey, coachId) {
+  if (availability(week, coachId, dayKey) === 'available') return
   const slot = findSlot(getDay(week, dayKey), coachId)
   if (slot) slot.block.coaches.splice(slot.index, 1)
 }
@@ -465,19 +522,24 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
   }
 
   // Interns without days off get them, so they work 4 weekdays + 1 weekend day: the weekday off is Tue or Wed
-  // and each off goes to the day fewer interns already have off. A day they're already placed on is kept.
+  // and each off goes to the day fewer interns already have off. A day they're already placed on is kept, and so is
+  // leave: it uses up a day they would have worked. Someone with half days OFF has them arranged by hand.
   const interns = coaches.filter((c) => c.employment_type === 'intern')
   const offCount = (k) => interns.filter((c) => availability(week, c.id, k) === 'off').length
   for (const c of interns) {
-    const free = (k) => availability(week, c.id, k) === 'available'
+    const free = (k) => week.availability[c.id]?.[dayIndex(week, k)] === 'available' && !(leaveOn(week, c.id, k).leave === 'off')
+    const noLeave = (k) => !leaveOn(week, c.id, k).leave
     // a day at their fixed school counts as placed, so it never becomes their day off
     const fixedOn = (k) => fixed.some((r) => r.coach_id === c.id && getDay(week, k)?.blocks.some((b) => b.schoolId === r.school_id && requiredCoaches(b) > 0)) || !!centreFor(centre, c.id, k)
     const placed = (k) => {
       const at = placementOf(getDay(week, k), c.id)
       return at?.unread ? 2 : at || fixedOn(k) ? 1 : 0 // an unread lesson comes last: nobody could take their place there
     }
-    const pickOff = (a, b) => [a, b].sort((x, y) => placed(x) - placed(y) || offCount(x) - offCount(y))[0]
-    const giveOff = (k) => placementOf(getDay(week, k), c.id)?.unread || setAvailability(week, k, c.id, 'off')
+    const pickOff = (...days) => {
+      const [best, other] = days.filter(noLeave).sort((x, y) => placed(x) - placed(y) || offCount(x) - offCount(y))
+      return best && !other && placed(best) ? undefined : best // leave took the other day, so nobody is pulled off this one
+    }
+    const giveOff = (k) => !k || placementOf(getDay(week, k), c.id)?.unread || setAvailability(week, k, c.id, 'off')
     if (WEEKDAYS.every(free)) giveOff(pickOff(...INTERN_WEEKDAY_OFF))
     if (getDay(week, 'sat') && free('sat') && free('sun')) giveOff(pickOff('sat', 'sun'))
   }
@@ -546,6 +608,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     }
 
     const lessons = day.blocks.filter((x) => requiredCoaches(x) > 0)
+    const fits = (id, b) => inHours(week, day.key, id, b)
     const level = (id) => rank(byId[id])
     const hasLevel = (b, lv) => b.coaches.some((c) => byId[c.id] && level(c.id) >= lv)
     const mins = (id, b) => travel[id]?.[b.schoolId] ?? Infinity
@@ -557,6 +620,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     const placeNearest = (blocks, from = free) => {
       let best = null
       for (const b of blocks) for (const id of from) {
+        if (!fits(id, b)) continue
         const cost = [byId[id].employment_type === 'part-timer' ? 0 : 1, level(id) && hasLevel(b, level(id)) ? 1 : 0, mins(id, b), -load(b), -mostStudents(b)]
         const i = best ? cost.findIndex((v, k) => v !== best.cost[k]) : 0
         if (!best || (i >= 0 && cost[i] < best.cost[i])) best = { b, id, cost }
@@ -579,26 +643,27 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
     const named = (r) => lessons.find((b) => b.schoolId === r.school_id)?.name ?? ''
     for (const r of [...fixed].sort((x, y) => named(x).localeCompare(named(y)))) {
       const b = lessons.find((x) => x.schoolId === r.school_id)
-      if (!b || !free.includes(r.coach_id) || countedCoaches(b) >= max) continue
+      if (!b || !free.includes(r.coach_id) || countedCoaches(b) >= max || !fits(r.coach_id, b)) continue
       free.splice(free.indexOf(r.coach_id), 1)
       b.coaches.push({ id: r.coach_id, role: 'coach' })
     }
     // Shortest trips are handed out first, but the school with the most students per coach always goes next, so
     // when there aren't enough coaches to fill everyone the shortfall is shared out by class size instead of
     // leaving one school full and another on two. Travel time then picks between schools that are equally busy.
+    const canGo = (blocks, from) => blocks.some((b) => from.some((id) => fits(id, b)))
     for (;;) {
-      const under = lessons.filter((b) => countedCoaches(b) < target(b))
+      const under = lessons.filter((b) => countedCoaches(b) < target(b) && canGo([b], free))
       const needs = under.filter((b) => !hasLevel(b, 2))
       const advanced = free.filter((id) => level(id) === 2)
       const backup = under.filter((b) => !hasLevel(b, 1))
       const intermediate = free.filter((id) => level(id) === 1)
       // 2. an Advanced coach at every school that has none yet, shortest trip first
-      if (advanced.length && needs.length) placeNearest(needs, advanced)
+      if (canGo(needs, advanced)) placeNearest(needs, advanced)
       // 2b. out of Advanced coaches: an Intermediate at every school still without either
-      else if (intermediate.length && backup.length) placeNearest(backup, intermediate)
+      else if (canGo(backup, intermediate)) placeNearest(backup, intermediate)
       // 3. up to each school's target, the school with the most students per coach first and the shortest trip
       // among those; anyone left stays at WCP
-      else if (free.length && under.length) {
+      else if (under.length) {
         const busiest = Math.max(...under.map(load))
         placeNearest(under.filter((b) => load(b) === busiest))
       } else break
@@ -621,6 +686,7 @@ export function autoFill(week, coaches, travel = {}, rules = [], before = null) 
         for (const x of spots) for (const y of spots) {
           const [i, j] = [x.c.id, y.c.id]
           if (x.b === y.b || byId[i].employment_type !== byId[j].employment_type) continue
+          if ((y.b && !fits(i, y.b)) || (x.b && !fits(j, x.b))) continue
           const now = weekly(i, x.b) + weekly(j, y.b)
           if (!Number.isFinite(now) || !(weekly(i, y.b) + weekly(j, x.b) < now)) continue
           const before = [cover(x.b), cover(y.b)]

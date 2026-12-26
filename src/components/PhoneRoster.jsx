@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { baseCoaches, blockStatus, coachChoices, coachDay, dayTotals, isWeekend, needsLead, placementOf, todayIndex } from '../lib/roster.js'
+import { baseCoaches, blockStatus, coachChoices, coachDay, dayText, dayTotals, HALVES, isWeekend, leaveOn, leaveTag, needsLead, placementOf, todayIndex } from '../lib/roster.js'
 import { trapTab } from '../lib/focusTrap.js'
+import { DayOffChoices } from './DayOff.jsx'
 import { ActionButton, ChangesSummary, coachWeek, NewWeekPanel, PlanProblems, useWeekActions } from './HeaderControls.jsx'
 import SaveStatus from './SaveStatus.jsx'
 import SentStatus from './SentStatus.jsx'
@@ -18,7 +19,6 @@ const STEP = `grid h-11 w-9 shrink-0 place-items-center rounded-lg text-slate-60
 
 // "21-Dec to 27-Dec" is too wide next to the buttons: "21 to 27 Dec", or "28 Dec to 3 Jan" across two months.
 const shortWeek = (label) => label.replace(/^(\d+)-(\w+) to (\d+)-(\w+)$/, (_, a, m, b, n) => (m === n ? `${a} to ${b} ${n}` : `${a} ${m} to ${b} ${n}`))
-const placeText = (s) => s.where ?? { off: 'Day off', unavailable: 'Not available', free: 'Free' }[s.status]
 const placeTone = (s) => ({ assigned: 'text-emerald-700', free: 'text-amber-700' })[s.status] ?? 'text-slate-500'
 
 // What a school needs, on its card and as the dot on its day.
@@ -68,9 +68,9 @@ export default function PhoneRoster() {
   const wcp = weekend ? [] : baseCoaches(week, day.key, 'WCP', coaches)
   const states = coaches.map((coach) => ({ coach, state: coachDay(week, day.key, coach) }))
   const free = states.filter((x) => x.state.status === 'free').map((x) => ({ id: x.coach.id }))
-  const off = states.filter((x) => x.state.status === 'off').map((x) => x.coach.name)
+  const off = states.filter((x) => x.state.status === 'off').map((x) => x.coach.name + (x.state.leave ? ` (${leaveTag(x.state)})` : ''))
   const working = dayTotals(week, day.key, coaches).assigned
-  const chips = (block) => block.coaches.map((c, i) => <Chip key={`${c.id}-${i}`} placed={c} block={block} onOpen={() => open({ kind: 'coach', id: c.id })} />)
+  const chips = (block) => block.coaches.map((c, i) => <Chip key={`${c.id}-${i}`} placed={c} block={block} dayKey={day.key} onOpen={() => open({ kind: 'coach', id: c.id })} />)
   const position = weeks.findIndex((w) => w.id === weekId)
 
   // A sideways swipe changes the day. Not one from the screen's edge: that is the phone's own "back".
@@ -174,7 +174,7 @@ export default function PhoneRoster() {
                 {states.filter((x) => x.coach.employment_type === type).map(({ coach, state }) => (
                   <button key={coach.id} type="button" onClick={() => open({ kind: 'coach', id: coach.id })} className={`flex min-h-13 w-full items-center justify-between gap-3 px-3.5 py-2 text-left active:bg-slate-50 ${FOCUS} focus-visible:-outline-offset-2`}>
                     <span className="font-semibold text-slate-900">{coach.name}</span>
-                    <span className={`text-right text-[15px] font-semibold ${placeTone(state)}`}>{placeText(state)}</span>
+                    <span className={`text-right text-[15px] font-semibold ${placeTone(state)}`}>{dayText(state)}</span>
                   </button>
                 ))}
               </div>
@@ -191,12 +191,12 @@ export default function PhoneRoster() {
             {weekend && <AddVenue key={day.key} day={day} onAdded={(name) => done(`${name} added`)} />}
             {!weekend && (
               <Group title="At WCP" count={wcp.length} empty="Everyone in is at a school">
-                {wcp.map((c) => <Chip key={c.id} placed={c} onOpen={() => open({ kind: 'coach', id: c.id })} />)}
+                {wcp.map((c) => <Chip key={c.id} placed={c} dayKey={day.key} onOpen={() => open({ kind: 'coach', id: c.id })} />)}
               </Group>
             )}
             {free.length > 0 && (
               <Group title="Free, not placed" count={free.length}>
-                {free.map((c) => <Chip key={c.id} placed={c} onOpen={() => open({ kind: 'coach', id: c.id })} />)}
+                {free.map((c) => <Chip key={c.id} placed={c} dayKey={day.key} onOpen={() => open({ kind: 'coach', id: c.id })} />)}
               </Group>
             )}
             {other && (
@@ -283,10 +283,11 @@ const AddButton = ({ name, onClick }) => (
 )
 
 // Interns are filled, part-timers outlined, as on the grid. Green ring: Auto-Generate just put them there.
-function Chip({ placed, block, onOpen }) {
-  const { coachById, changes } = useRoster()
+function Chip({ placed, block, dayKey, onOpen }) {
+  const { week, coachById, changes } = useRoster()
   const coach = coachById[placed.id]
   if (!coach) return <span className="inline-flex h-11 items-center rounded-full border border-dashed border-slate-300 px-4 text-[15px] text-slate-500">Unknown coach</span>
+  const half = HALVES[leaveOn(week, coach.id, dayKey).half]
   const changed = block && changes?.keys.has(`${block.id}:${coach.id}`)
   return (
     <button
@@ -297,6 +298,7 @@ function Chip({ placed, block, onOpen }) {
       {placed.role === 'lead' && <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold text-amber-950">Lead</span>}
       {placed.role === 'shadow' && <span className="rounded-md bg-sky-600 px-1.5 py-0.5 text-xs font-extrabold text-white">Shadow</span>}
       {coach.name}{!coach.active && ' (inactive)'}
+      {half && <span className="text-xs font-extrabold opacity-70">{half.label}<span className="sr-only">, {half.hours}</span></span>}
     </button>
   )
 }
@@ -374,10 +376,10 @@ function Row({ note, noteTone = 'text-slate-500', under, danger = false, childre
 
 // Another coach, with where they are that day.
 const CoachRow = ({ choice, moves, onPick }) => {
-  const { coach, day, minutes, blocked, comesIn } = choice
-  const ready = day.status === 'free' || day.where === 'WCP'
+  const { coach, day, minutes, blocked, comesIn, misses } = choice
+  const ready = !misses && (day.status === 'free' || day.where === 'WCP')
   return (
-    <Row disabled={blocked} onClick={onPick} under={minutes == null ? null : `${minutes} min away`} note={comesIn ? 'Will be made available' : ready || blocked ? placeText(day) : `${moves} ${day.where}`} noteTone={ready ? 'text-emerald-700' : 'text-slate-500'}>
+    <Row disabled={blocked} onClick={onPick} under={minutes == null ? null : `${minutes} min away`} note={comesIn ? 'Will be made available' : ready || blocked ? dayText(day) : misses ? `${day.where && day.where !== 'WCP' ? `${moves} ${day.where}. ` : ''}Only works ${HALVES[day.half].hours}` : `${moves} ${day.where}`} noteTone={misses ? 'text-amber-700' : ready ? 'text-emerald-700' : 'text-slate-500'}>
       {coach.name}
     </Row>
   )
@@ -391,16 +393,10 @@ function CoachSheet({ day, dayName, coach, onClose, onDone }) {
   const intern = coach.employment_type === 'intern'
   const base = intern && coach.active && !isWeekend(day.key) // off a school they are at WCP
   const away = state.status === 'off' || state.status === 'unavailable'
-  // an intern's days carry into later weeks, as on the grid
-  const reach = intern ? `${dayName}s from this week on` : 'This week only'
-  const mark = (status, text) => {
-    setAvailability(day.key, coach.id, status)
-    onDone(`${coach.name}: ${text}${intern ? `, ${dayName}s from this week on` : ` on ${dayName}`}`)
-  }
   const roles = [['lead', 'Lead'], ['coach', 'Coach'], ['shadow', 'Shadow']].filter(([r]) => r !== 'lead' || (block && needsLead(block)))
 
   return (
-    <Sheet title={coach.name} sub={`${placeText(state)}, ${dayName}`} onClose={onClose}>
+    <Sheet title={coach.name} sub={`${dayText(state)}, ${dayName}`} onClose={onClose}>
       {block && (
         <Choice
           wide
@@ -414,9 +410,7 @@ function CoachSheet({ day, dayName, coach, onClose, onDone }) {
           }}
         />
       )}
-      {away ? (
-        coach.active && <Row note={reach} onClick={() => setAvailability(day.key, coach.id, 'available')}>Make available</Row>
-      ) : (
+      {!away && (
         <>
           <SheetHeading>Move to</SheetHeading>
           {day.blocks.filter((b) => b !== block && !b.noLesson).map((b) => (
@@ -459,9 +453,19 @@ function CoachSheet({ day, dayName, coach, onClose, onDone }) {
               ))}
             </>
           )}
-          <SheetHeading>Can&rsquo;t work {dayName}?</SheetHeading>
-          <Row note={reach} onClick={() => mark('off', 'day off')}>Mark day off</Row>
-          <Row note={reach} danger onClick={() => mark('unavailable', 'not available')}>Mark not available</Row>
+        </>
+      )}
+      {(coach.active || !away) && (
+        <>
+          <SheetHeading>Day off or leave</SheetHeading>
+          <DayOffChoices
+            day={day}
+            coach={coach}
+            onPick={(status, text) => {
+              setAvailability(day.key, coach.id, status)
+              onDone(text)
+            }}
+          />
         </>
       )}
       <SheetHeading>This week</SheetHeading>
