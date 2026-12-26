@@ -100,7 +100,12 @@ export async function handle(req, { env, fetch }) {
   body.append('parse_mode', 'HTML')
   body.append('photo', file, `Roster ${label}.png`) // a photo shows in the chat; a document has to be opened
   try {
-    const answer = await telegram('sendPhoto', body)
+    let answer = await telegram('sendPhoto', body)
+    const moved = answer.parameters?.migrate_to_chat_id // refused because the group has a new id: nothing was sent yet
+    if (moved) {
+      body.set('chat_id', moved)
+      answer = await telegram('sendPhoto', body)
+    }
     if (!answer.ok) return refused(answer)
   } catch {
     return fail("Telegram didn't answer. It may still have arrived, so check the group before sending again.", 502)

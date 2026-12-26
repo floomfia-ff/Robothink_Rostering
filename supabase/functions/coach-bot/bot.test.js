@@ -54,7 +54,7 @@ const run = async (w, update, { headers = { 'X-Telegram-Bot-Api-Secret-Token': s
       const call = { method: url.split('/').at(-1), ...JSON.parse(o.body) }
       calls.push(call)
       if (w.telegramDown) throw new Error(`error sending request for url (${url})`)
-      return Response.json(call.method === 'getChatMember' ? w.member : { ok: true, result: true })
+      return Response.json(call.method === 'getChatMember' ? (typeof w.member === 'function' ? w.member(call) : w.member) : { ok: true, result: true })
     },
   })
   console.error = real
@@ -142,6 +142,11 @@ for (const member of [{ ok: false, description: 'Bad Request: member list is ina
 }
 assert.match((await run(world({ member: { ok: true, result: { status: 'restricted', is_member: true } } }), text('/week'))).said[0], /Zeline/)
 
+// the group was upgraded, which gives it a new id: Telegram names it in the refusal, and the bot goes on with that one
+const upgraded = (there) => (call) => call.chat_id === '-100555' ? { ok: false, description: 'Bad Request: group chat was upgraded to a supergroup chat', parameters: { migrate_to_chat_id: -100999 } } : (assert.equal(call.chat_id, -100999), there)
+assert.match((await run(world({ member: upgraded({ ok: true, result: { status: 'member' } }) }), text('/week'))).said[0], /Zeline/)
+assert.match((await run(world({ member: upgraded({ ok: true, result: { status: 'left' } }) }), text('/week'))).said[0], /for RoboThink coaches/, 'the new group is checked just the same')
+
 // silent in the group, and for anything it doesn't know
 for (const update of [text('/week', 50, 'supergroup'), null, {}, { my_chat_member: { chat: { type: 'private', id: 1 } } }]) {
   const r = await run(world(), update)
@@ -158,6 +163,8 @@ assert.equal((await run(world({ telegramDown: true }), text('/week'))).status, 2
 // connecting it to Telegram
 const setup = await run(world({ member: { ok: true, result: { status: 'administrator' } } }), {}, { path: '/setup', headers: {} })
 assert.deepEqual(setup.body, { connected: true, menu: true, groupAdmin: true })
+assert.deepEqual((await run(world({ member: upgraded({ ok: true, result: { status: 'administrator' } }) }), {}, { path: '/setup' })).body, { connected: true, menu: true, groupAdmin: true })
+assert.deepEqual((await run(world({ member: { ok: false, description: 'Forbidden: bot was kicked from the group chat' } }), {}, { path: '/setup' })).body, { connected: true, menu: true, groupAdmin: false, groupProblem: 'Forbidden: bot was kicked from the group chat' })
 assert.deepEqual([setup.calls[0].method, setup.calls[0].url, setup.calls[0].secret_token], ['setWebhook', 'https://sb.test/functions/v1/coach-bot', secret])
 assert.equal((await run(world(), {}, { path: '/setup' })).body.groupAdmin, false)
 assert.equal((await run(world({ telegramDown: true }), {}, { path: '/setup' })).status, 502)

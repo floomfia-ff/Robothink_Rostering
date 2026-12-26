@@ -7,7 +7,7 @@ same bot, token and group as [send-roster](../send-roster/README.md) and shows t
 
 1. Run `sql/13_roster_sends.sql` and `sql/14_coach_telegram.sql`.
 2. In the Telegram group, make the bot an **admin** and leave the rights as Telegram suggests them. Without it, Telegram may
-   not tell the bot who is in the group. In a small, older group, changing single rights can give the group a new id.
+   not tell the bot who is in the group.
 3. Deploy, from this repo's folder:
 
    ```bash
@@ -27,8 +27,9 @@ same bot, token and group as [send-roster](../send-roster/README.md) and shows t
 
 - Only people in the coaches' group get answers, checked on every message. In the group itself the bot stays silent.
 - Coaches come from Coach Profiles; someone removed there has to be brought back before the bot answers them.
-- "I can't look up the coaches' group", or `groupAdmin` stays `false`: the bot isn't an admin of the group, or the group has a
-  new id. In that case **Send to coaches** shows the new id; put it in the secret `TELEGRAM_CHAT_ID`.
+- "I can't look up the coaches' group", or `groupAdmin` stays `false`: the bot isn't an admin of the group, or was removed from it.
+  Step 4 then answers with Telegram's own reason as `groupProblem`. A group that got a new id by being upgraded is followed
+  by itself.
 - Verify JWT is off (see `supabase/config.toml`): Telegram can't sign in, so `bot.js` checks a code worked out from the
   bot token instead.
 - While connected, Telegram no longer answers `getUpdates`. Moving to another group disconnects it first, so do step 4

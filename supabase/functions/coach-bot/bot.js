@@ -59,13 +59,20 @@ export async function handle(req, { env, fetch, now }) {
   const telegram = async (method, body) =>
     (await fetch(`https://api.telegram.org/bot${bot}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: wait() })).json()
 
+  // Telegram gives a group a new id when it is upgraded, and names it when the old one is used.
+  const inTheGroup = async (user_id) => {
+    const answer = await telegram('getChatMember', { chat_id: group, user_id })
+    const moved = answer.parameters?.migrate_to_chat_id
+    return moved ? telegram('getChatMember', { chat_id: moved, user_id }) : answer
+  }
+
   // Tells Telegram where to deliver messages. It always sets the same thing, so it does no harm if a stranger calls it.
   if (new URL(req.url).pathname.endsWith('/setup')) {
     try {
       const hook = await telegram('setWebhook', { url: `${base}/functions/v1/coach-bot`, secret_token: await secretFor(bot), allowed_updates: ['message', 'callback_query'] })
       const menu = await telegram('setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })), scope: { type: 'all_private_chats' } })
-      const self = await telegram('getChatMember', { chat_id: group, user_id: Number(bot.split(':')[0]) })
-      return Response.json({ connected: hook.ok === true, menu: menu.ok === true, groupAdmin: self.result?.status === 'administrator' })
+      const self = await inTheGroup(Number(bot.split(':')[0]))
+      return Response.json({ connected: hook.ok === true, menu: menu.ok === true, groupAdmin: self.result?.status === 'administrator', ...(self.ok ? {} : { groupProblem: self.description }) })
     } catch {
       return Response.json({ error: "Telegram couldn't be reached. Try again." }, { status: 502 })
     }
@@ -92,9 +99,10 @@ export async function handle(req, { env, fetch, now }) {
 
   try {
     if (tap) await telegram('answerCallbackQuery', { callback_query_id: tap.id }) // stops the button's spinner
-    const member = await telegram('getChatMember', { chat_id: group, user_id: from.id })
+    const member = await inTheGroup(from.id)
     // "No such person in the group" comes back as an error too; any other error means the group couldn't be looked up.
     if (!member.ok && !/(user|member) not found|PARTICIPANT_ID_INVALID/i.test(member.description ?? '')) {
+      console.error('The group could not be looked up:', member.description)
       await say("I can't look up the coaches' group right now. Please tell the person who sends the roster.")
       return done()
     }

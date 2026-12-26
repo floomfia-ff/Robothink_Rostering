@@ -28,7 +28,7 @@ const call = async ({ keep = () => new Response(null, { status: 201 }), method =
         return who === 'stranger' ? Response.json({}, { status: 401 }) : Response.json({ app_metadata: { role: who } })
       }
       if (String(url).startsWith('https://sb.test/rest/v1/')) {
-        assert.equal(seen.length, 1, 'noted only once Telegram has it')
+        assert.ok(seen.length, 'noted only once Telegram has it')
         noted.push({ url: String(url), ...o, body: JSON.parse(o.body) })
         return keep()
       }
@@ -112,6 +112,8 @@ assert.match((await call({ env: { TELEGRAM_CHAT_ID: undefined }, telegram: () =>
 // Telegram says no, or can't be reached
 assert.match((await call({ telegram: () => ({ ok: false, error_code: 401, description: 'Unauthorized' }) })).error, /TELEGRAM_BOT_TOKEN/)
 assert.match((await call({ telegram: () => ({ ok: false, error_code: 400, description: 'group chat was upgraded', parameters: { migrate_to_chat_id: -100999 } }) })).error, /TELEGRAM_CHAT_ID to -100999/)
+const followed = await call({ body: form({ week: JSON.stringify(week) }), telegram: (s) => s.body.get('chat_id') === '-100555' ? { ok: false, error_code: 400, description: 'group chat was upgraded', parameters: { migrate_to_chat_id: -100999 } } : { ok: true, result: {} } })
+assert.deepEqual([followed.status, !!followed.sentAt, seen.length, seen[1].body.get('chat_id'), seen[1].body.get('photo').size], [200, true, 2, '-100999', png().size], 'the group has a new id: sent there instead')
 const refused = await call({ telegram: () => ({ ok: false, error_code: 403, description: 'Forbidden: bot was kicked from the group chat' }) })
 assert.equal(refused.status, 502)
 assert.match(refused.error, /bot was kicked/)
