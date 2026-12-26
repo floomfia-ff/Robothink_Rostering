@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RosterProvider } from '../context/RosterContext.jsx'
+import { RosterProvider, useRoster } from '../context/RosterContext.jsx'
 import { ConfirmProvider } from './ConfirmProvider.jsx'
 import AvailabilityPanel from './AvailabilityPanel.jsx'
 import CoachProfiles from './CoachProfiles.jsx'
@@ -11,6 +11,11 @@ import TopNav, { PhoneNav } from './TopNav.jsx'
 import VenueProfiles from './VenueProfiles.jsx'
 import WeeklyGrid from './WeeklyGrid.jsx'
 import { usePhone } from '../lib/phone.js'
+
+// Takes no input until the roster kept from last time has been checked with the server. No box of its own in the layout.
+function Checked({ children }) {
+  return <div inert={!!useRoster().checking} className="contents">{children}</div>
+}
 
 export default function RosterDashboard() {
   const [tab, setTab] = useState('roster')
@@ -30,17 +35,19 @@ export default function RosterDashboard() {
               <HeaderControls />
               {/* one scroll area so the grid and availability columns stay aligned */}
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white print:overflow-visible print:rounded-none print:border-0">
-                <WeeklyGrid />
-                <AvailabilityPanel />
+                <Checked>
+                  <WeeklyGrid />
+                  <AvailabilityPanel />
+                </Checked>
               </div>
               <CoachSwapModal />
             </>
           ) : tab === 'profiles' ? (
-            <CoachProfiles />
+            <Checked><CoachProfiles /></Checked>
           ) : tab === 'rules' ? (
-            <RulesTab />
+            <Checked><RulesTab /></Checked>
           ) : (
-            <VenueProfiles />
+            <Checked><VenueProfiles /></Checked>
           )}
         </main>
       </div>

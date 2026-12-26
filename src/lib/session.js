@@ -8,6 +8,7 @@
 // The role lives in app_metadata, which only the server can set - a user
 // cannot promote themselves by editing anything in the browser.
 import { useEffect, useState } from 'react'
+import { forgetRoster } from './api.js'
 import { supabase } from './supabase.js'
 
 export function useSession() {
@@ -21,5 +22,10 @@ export function useSession() {
 
   const meta = session?.user?.app_metadata ?? {}
   const role = meta.role === 'admin' || meta.role === 'coach' ? meta.role : null
+  // Signed out, or no longer an admin: the roster kept in this browser goes too.
+  const known = session !== undefined
+  useEffect(() => {
+    if (known && role !== 'admin') forgetRoster()
+  }, [known, role])
   return { session, role }
 }

@@ -354,7 +354,7 @@ export const coachWeek = (week, coach) =>
     .join(' \u00b7 ')
 
 export default function HeaderControls() {
-  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, saving, highlight, setHighlight, dirty, conflict, canUndo, canRedo, undo, redo } =
+  const { week, weeks, weekId, setWeekId, coaches, coachById, busy, autoGenerate, copyWeek, clearCoaches, createWeek, deleteWeek, restoreWeek, deletedWeeks, saving, highlight, setHighlight, dirty, conflict, checking, canUndo, canRedo, undo, redo } =
     useRoster()
 
   // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); typing boxes keep their own undo.
@@ -388,11 +388,13 @@ export default function HeaderControls() {
           </h1>
           <SaveStatus />
           <SentStatus />
+          <div inert={!!checking} className="contents">
           <PopMenu trigger={<><Download /> Export</>} className={KEY}>
             <ActionButton action={copyPicture} label="Copy Picture" working="Copying…" done="Copied" failed="Couldn't copy" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
             <ActionButton action={exportExcel} label="Export to Excel" working="Exporting…" done="Exported" failed="Couldn't export" size="rounded-xl px-3 py-2 text-left text-sm" className="text-slate-700 hover:bg-blue-50 hover:text-blue-700" />
           </PopMenu>
-          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-9 rounded-lg px-3 text-xs print:hidden" className="rt-key text-slate-700" />
+          </div>
+          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-2"><Send /> Send to coaches</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict || !!checking} size="h-9 rounded-lg px-3 text-xs print:hidden" className="rt-key text-slate-700" />
         </div>
         {sendError && (
           <p role="alert" className="mt-3 flex items-start justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">
@@ -421,7 +423,7 @@ export default function HeaderControls() {
             </button>
           </div>
 
-          <div className="contents print:hidden">
+          <div inert={!!checking} className="contents print:hidden">
             <PopMenu
               trigger={<><Plus className="h-3.5 w-3.5" /> New Week</>}
               align="left-0"
@@ -437,7 +439,7 @@ export default function HeaderControls() {
           </div>
 
           {deletedWeeks.length > 0 && (
-            <KeySelect icon={<Undo className="h-3.5 w-3.5" />} value="" onChange={(e) => e.target.value && restoreWeek(e.target.value)} disabled={!!busy} aria-label="Restore a deleted week" className="print:hidden">
+            <KeySelect icon={<Undo className="h-3.5 w-3.5" />} value="" onChange={(e) => e.target.value && restoreWeek(e.target.value)} disabled={!!busy || !!checking} aria-label="Restore a deleted week" className="print:hidden">
               <option value="">Restore a deleted week…</option>
               {deletedWeeks.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -467,7 +469,7 @@ export default function HeaderControls() {
           </span>
         </div>
 
-        <div className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 print:hidden">
+        <div inert={!!checking} className="relative mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 print:hidden">
           <ActionButton action={autoGenerate} ask={askGenerate} label={<span className="inline-flex items-center gap-1.5"><Sparkle /> Auto-Generate Draft</span>} working="Generating…" done="Generated" failed="Couldn't generate" disabled={!!busy} size="h-9 rounded-lg px-3 text-xs" className="rt-raised bg-blue-600 text-white hover:bg-blue-700" />
           <span className="inline-flex items-center gap-1">
             <PopMenu

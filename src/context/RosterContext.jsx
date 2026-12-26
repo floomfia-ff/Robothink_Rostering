@@ -23,6 +23,7 @@ export function RosterProvider({ children }) {
   const [conflict, setConflict] = useState(false) // the server refused a save: someone else saved that week first
   const [reloading, setReloading] = useState(false) // "Load latest" is running
   const [stale, setStale] = useState(false) // someone else saved something; read the roster again at a calm moment
+  const [checking, setChecking] = useState('') // on screen is the copy kept from last time, to look at only: 'checking' it with the server, 'late' = no answer yet
   const [loadError, setLoadError] = useState('')
   const [swapTarget, setSwapTarget] = useState(null) // { dayKey, blockId, index? } — no index = add mode
   const [highlight, setHighlight] = useState('') // coach id picked in "Find coach"
@@ -34,15 +35,29 @@ export function RosterProvider({ children }) {
 
   const load = () => {
     setLoadError('')
+    const open = (r) => {
+      setRoster(r)
+      setWeekId(startWeek(r.weeks))
+    }
+    const kept = api.keptRoster()
+    if (kept) {
+      api.adoptRoster(kept)
+      open(kept)
+      setChecking('checking')
+      return setStale(true) // the live updates below read the real one
+    }
     api
       .loadRoster()
-      .then((r) => {
-        setRoster(r)
-        setWeekId(startWeek(r.weeks))
-      })
+      .then(open)
       .catch((e) => setLoadError(e.message || 'Unknown error'))
   }
   useEffect(load, [])
+  // Without the lesson plan it isn't worth keeping, and an older copy would open without what was saved since.
+  useEffect(() => {
+    if (!roster || dirty) return
+    if (roster.planError) api.forgetRoster()
+    else api.keepRoster(roster)
+  }, [roster, dirty])
 
   // Browser asks "Leave site?" when closing or refreshing with unsaved changes.
   useEffect(() => {
@@ -104,7 +119,8 @@ export function RosterProvider({ children }) {
     setChanges(null)
     setSaving('')
     setNoticeError(false)
-    if (fresh.weeks.some((w) => w.id === now.current.weekId)) return setNotice('Updated with the latest changes')
+    setChecking('')
+    if (fresh.weeks.some((w) => w.id === now.current.weekId)) return setNotice(now.current.checking ? '' : 'Updated with the latest changes')
     setWeekId(startWeek(fresh.weeks))
     setNotice('That week was deleted, so this is the current one')
   }
@@ -113,11 +129,12 @@ export function RosterProvider({ children }) {
   // each one also reads the lesson plan sheet, which Google limits per minute.
   const lastRefresh = useRef(0)
   const now = useRef({})
-  now.current = { roster, weekId, calm: Boolean(roster) && !dirty && !busy && !dragging }
+  now.current = { roster, weekId, checking, calm: Boolean(roster) && !dirty && !busy && !dragging }
   useEffect(() => {
     if (!stale) return
-    // not calm: a pop-up is open, or a field shows red (what's typed there isn't saved yet)
-    const calm = () => now.current.calm && !document.querySelector('[aria-modal="true"], [aria-invalid="true"]')
+    // not calm: a pop-up is open, or a field shows red (what's typed there isn't saved yet). Neither matters while
+    // checking, when nothing can be changed.
+    const calm = () => now.current.calm && (now.current.checking || !document.querySelector('[aria-modal="true"], [aria-invalid="true"]'))
     const timer = setInterval(async () => {
       if (!calm() || Date.now() - lastRefresh.current < 5000) return
       clearInterval(timer)
@@ -127,11 +144,21 @@ export function RosterProvider({ children }) {
       try {
         const fresh = await api.fetchRoster(before.weekId)
         // the lesson plan couldn't be read this time: keep the times and student counts on screen, try again later
-        if (fresh.planError && !before.roster.planError) throw new Error(fresh.planError)
+        // (not when just opened: a kept copy would then never be checked)
+        if (fresh.planError && !before.roster.planError && !now.current.checking) throw new Error(fresh.planError)
         // something was changed or opened meanwhile: this copy is too old to show, so read it again later
-        if (now.current.roster !== before.roster || now.current.weekId !== before.weekId || !calm()) setStale(true)
-        else if (api.isNews(fresh)) show(fresh)
-      } catch {
+        const stub = fresh.weeks.find((w) => w.id === now.current.weekId)?.archived // an older week, opened meanwhile
+        if (now.current.roster !== before.roster || stub || !calm()) setStale(true)
+        else if (now.current.checking || api.isNews(fresh)) show(fresh)
+      } catch (e) {
+        if (now.current.checking && (e.status === 401 || e.status === 403)) {
+          // no longer allowed to see it, so the kept copy goes as well
+          api.forgetRoster()
+          setRoster(null)
+          setChecking('')
+          return setLoadError(e.message)
+        }
+        setChecking((c) => c && 'late')
         setTimeout(() => setStale(true), 10000)
       }
     }, 500)
@@ -224,7 +251,7 @@ export function RosterProvider({ children }) {
   }
 
   const value = {
-    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], sent: roster.sent?.[weekId], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving, conflict,
+    coaches, coachById, week, weekId, weeks: roster.weeks, deletedWeeks: roster.deletedWeeks ?? [], rules: roster.rules ?? [], sent: roster.sent?.[weekId], schools: roster.schools, venues: R.venueList(roster), planError: roster.planError ?? null, unmatchedSchools: roster.unmatchedSchools ?? [], travelTimes: roster.travelTimes ?? {}, unrecognisedStations: roster.unrecognisedStations ?? [], dirty, notice, noticeError, busy, saving, conflict, checking,
     // After a refused save: takes the other person's version and drops what couldn't be saved. The page takes no
     // input meanwhile, and no save runs until the new version is really on screen.
     loadLatest: async () => {

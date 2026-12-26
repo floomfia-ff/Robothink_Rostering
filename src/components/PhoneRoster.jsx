@@ -28,7 +28,7 @@ const problem = (block) => {
 }
 
 export default function PhoneRoster() {
-  const { week, weekId, weeks, setWeekId, coaches, coachById, busy, dirty, conflict, canUndo, undo } = useRoster()
+  const { week, weekId, weeks, setWeekId, coaches, coachById, busy, dirty, conflict, checking, canUndo, undo } = useRoster()
   const { send, askSend, sendError, clearSendError, alerts, ...actions } = useWeekActions()
   const [picked, setPicked] = useState(null) // { weekId, day }: the day chosen in that week
   const [byCoach, setByCoach] = useState(false)
@@ -109,8 +109,8 @@ export default function PhoneRoster() {
               <ChevronDown className="h-5 w-5 -rotate-90" />
             </button>
           </div>
-          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-1.5"><Send /> Send</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict} size="h-11 shrink-0 rounded-lg px-3 text-[15px]" className="rt-raised bg-blue-600 text-white" />
-          <button type="button" onClick={() => open({ kind: 'menu' })} aria-label="Week actions" className={STEP}>
+          <ActionButton action={send} ask={askSend} label={<span className="inline-flex items-center gap-1.5"><Send /> Send</span>} working="Sending…" done="Sent" failed="Not sent" disabled={dirty || !!busy || conflict || !!checking} size="h-11 shrink-0 rounded-lg px-3 text-[15px]" className="rt-raised bg-blue-600 text-white" />
+          <button type="button" onClick={() => open({ kind: 'menu' })} disabled={!!checking} aria-label="Week actions" className={STEP}>
             <More />
           </button>
         </div>
@@ -165,6 +165,7 @@ export default function PhoneRoster() {
         <SentStatus className="block" />
         <ChangesSummary />
 
+        <div inert={!!checking} className="space-y-3">
         {byCoach ? (
           [['Interns', 'intern'], ['Part-timers', 'part-timer']].map(([title, type]) => (
             <section key={type}>
@@ -210,6 +211,7 @@ export default function PhoneRoster() {
             </p>
           </>
         )}
+        </div>
       </div>
 
       {sheet?.kind === 'coach' && <CoachSheet day={day} dayName={DAYS[at]} coach={coachById[sheet.id]} onClose={close} onDone={done} />}

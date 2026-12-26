@@ -1,6 +1,7 @@
 // Every screen talks to the roster function only through these functions.
 import { isValidAddress, withCoach } from './roster.js'
 import { ping } from './live.js'
+import { currentMonday } from '../../supabase/functions/roster/logic.js'
 import { accessToken } from './supabase.js'
 
 const URL = import.meta.env.VITE_ROSTER_API_URL
@@ -50,6 +51,39 @@ export async function fetchRoster(openId) {
 // From here on saves are compared with this version.
 export const adoptRoster = (roster) => {
   baseline = structuredClone(roster)
+}
+
+// The roster kept in this browser, so the page opens at once instead of waiting for the server to read the lesson plan.
+// It is only to look at: the server is asked straight after, and nothing can be changed until it answers. A copy made by another version of the site is
+// ignored (`build` is this file's address, which changes with every release).
+const KEPT = 'roster-copy'
+const build = import.meta.url
+
+// Call it with nothing unsaved. The save stamps come from the baseline: a week on screen still carries the one it was
+// loaded with, and an edit on top of that would be refused as someone else's.
+export function keepRoster(roster) {
+  const stamp = (w) => baseline.weeks.find((b) => b.id === w.id)?.updatedAt ?? w.updatedAt
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ build, roster: { ...roster, weeks: roster.weeks.map((w) => ({ ...w, updatedAt: stamp(w) })) } }))
+  } catch {
+    forgetRoster() // storage is full: better no copy than an old one
+  }
+}
+
+// Null when there is none, or when it doesn't have the current week yet.
+export function keptRoster() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT))
+    return kept?.build === build && kept.roster.weeks.some((w) => w.id === currentMonday(new Date()) && !w.archived) ? kept.roster : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetRoster() {
+  try {
+    localStorage.removeItem(KEPT)
+  } catch { /* nothing could be kept either */ }
 }
 
 // Is there anything in it the save baseline doesn't have yet?

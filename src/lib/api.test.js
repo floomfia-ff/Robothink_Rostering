@@ -190,5 +190,41 @@ await new Promise((r) => setTimeout(r, 20)) // an unhandled rejection would stop
   await assert.rejects(api.sendRoster(new Blob([]), {}, false), /check the group/, 'it may have been sent before the line dropped')
 }
 
+// the copy kept in this browser, which opens the page before the server answers
+{
+  const box = {}
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v }, removeItem: (k) => { delete box[k] } } })
+  const { currentMonday } = await vite.ssrLoadModule('/supabase/functions/roster/logic.js')
+  const id = currentMonday(new Date())
+  assert.equal(api.keptRoster(), null, 'nothing kept yet')
+  const at = '2026-12-26T02:00:01+00:00'
+  const mine = { coaches: [], schools: [], bases: [], weeks: [{ id: 'old', archived: true }, { id, v: 1, updatedAt: at }] }
+  api.adoptRoster(mine)
+  const sent = []
+  globalThis.fetch = async (url, { body }) => { sent.push(JSON.parse(body)); return Response.json({ updatedAt: '2026-12-26T03:00:00.120Z' }) }
+  const edited = { ...mine, weeks: [mine.weeks[0], { id, v: 2, updatedAt: at }] }
+  await api.saveDraft(edited)
+  api.keepRoster(edited)
+  const kept = api.keptRoster()
+  assert.deepEqual(kept.weeks, [{ id: 'old', archived: true }, { id, v: 2, updatedAt: '2026-12-26T03:00:00.12+00:00' }], 'with the stamp of the save, not the one it was loaded with')
+  assert.equal(api.isNews(kept), false, 'nothing to announce when the server still has the same')
+  api.adoptRoster(kept)
+  await api.saveDraft({ ...kept, weeks: [kept.weeks[0], { ...kept.weeks[1], v: 3 }] })
+  assert.equal(sent[1].updatedAt, '2026-12-26T03:00:00.12+00:00', 'an edit on the kept copy carries that stamp')
+  const good = box['roster-copy']
+  box['roster-copy'] = JSON.stringify({ ...JSON.parse(good), build: 'another release' })
+  assert.equal(api.keptRoster(), null, "another version's copy is ignored")
+  for (const bad of ['{', 'null', '{}']) { box['roster-copy'] = bad; assert.equal(api.keptRoster(), null) }
+  api.keepRoster({ ...edited, weeks: [mine.weeks[0]] })
+  assert.equal(api.keptRoster(), null, 'last week only: the current one has to be loaded')
+  box['roster-copy'] = good
+  api.forgetRoster()
+  assert.deepEqual(box, {})
+  localStorage.setItem = () => { throw new Error('full') }
+  box['roster-copy'] = good
+  api.keepRoster(edited)
+  assert.deepEqual(box, {}, 'storage full: no copy, rather than an old one')
+}
+
 await vite.close()
 console.log('saving: all checks passed')

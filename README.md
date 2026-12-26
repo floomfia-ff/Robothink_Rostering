@@ -119,7 +119,7 @@ Browser  ◀──  "something changed" (Supabase Realtime, no data in it)  ─�
 | `src/components/ConfirmProvider.jsx` | The site's one "Are you sure?" window. Call `useConfirm()` instead of `window.confirm` |
 | `src/components/SearchPick.jsx` | The type-to-search picker used on the Rules tab |
 | `src/lib/roster.js` | The roster rules and Auto-Generate (plain functions, tested with `npm test`) |
-| `src/lib/api.js` | Every call the page makes to the backend |
+| `src/lib/api.js` | Every call the page makes to the backend. Also keeps the last roster in this browser, so the page opens at once and then checks with the server; it is dropped on sign-out |
 | `src/lib/live.js` | Live updates: tells other open tabs that something was saved, and hears when they save |
 | `supabase/functions/roster/` | The Edge Function. Deploy steps and secrets are in its [README](supabase/functions/roster/README.md). Deploy **all** its files (`index.ts`, `logic.js`, `plan.js`, `recent.js`) together |
 | `supabase/functions/coach-bot/` | The bot's private replies: a coach sends `/week` or `/next` and gets their own days. Setup is in its [README](supabase/functions/coach-bot/README.md) |
