@@ -135,7 +135,7 @@ export function RosterProvider({ children }) {
     // not calm: a pop-up is open, or a field shows red (what's typed there isn't saved yet). Neither matters while
     // checking, when nothing can be changed.
     const calm = () => now.current.calm && (now.current.checking || !document.querySelector('[aria-modal="true"], [aria-invalid="true"]'))
-    const timer = setInterval(async () => {
+    const refresh = async () => {
       if (!calm() || Date.now() - lastRefresh.current < 5000) return
       clearInterval(timer)
       lastRefresh.current = Date.now()
@@ -161,7 +161,9 @@ export function RosterProvider({ children }) {
         setChecking((c) => c && 'late')
         setTimeout(() => setStale(true), 10000)
       }
-    }, 500)
+    }
+    const timer = setInterval(refresh, 500)
+    if (checking) refresh() // just opened: don't wait for the first tick
     return () => clearInterval(timer)
   }, [stale]) // eslint-disable-line react-hooks/exhaustive-deps
 
