@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
 import { baseCoaches, blockNameTaken, isWeekend, todayIndex } from '../lib/roster.js'
 import CoachChip, { useCoachDrop, useDragAutoScroll } from './CoachChip.jsx'
+import { Count } from './Motion.jsx'
 import VenueRow from './VenueRow.jsx'
 
 export const GRID_COLS = { gridTemplateColumns: '120px repeat(7, minmax(180px, 1fr))' }
@@ -155,7 +156,7 @@ function BaseCell({ day, base }) {
     <div
       {...(target ? drop.props : {})}
       title={hint}
-      className={`flex items-start justify-between gap-1 border-t border-l border-slate-200 px-2 py-1.5 ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
+      className={`flex items-start justify-between gap-1 border-t border-l border-slate-200 px-2 py-1.5 transition-colors ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
         target ? 'outline-2 -outline-offset-2 outline-dashed outline-blue-300' : ''
       }`}
     >
@@ -182,7 +183,7 @@ function BaseCell({ day, base }) {
           </button>
         )}
       </div>
-      <span className="text-sm font-bold text-slate-700">{list.filter((c) => c.role !== 'shadow').length}</span>
+      <span className="text-sm font-bold text-slate-700"><Count value={list.filter((c) => c.role !== 'shadow').length} /></span>
     </div>
   )
 }

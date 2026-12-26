@@ -26,27 +26,30 @@
   background: #fff;
   border: 1px solid rgb(226 232 240);
   box-shadow: 0 2px 0 rgb(203 213 225);
-  transition: translate .18s ease, box-shadow .18s ease;
+  transition: translate .24s cubic-bezier(.3, 1.5, .6, 1), box-shadow .18s ease;
 }
+/* A press goes down at once and springs back when let go. */
+.rt-key:active:not(:disabled), .rt-raised:active:not(:disabled) { transition-duration: .05s; }
 .rt-key:hover:not(:disabled) { translate: 0 -1px; box-shadow: 0 4px 0 rgb(203 213 225), 0 8px 16px -8px rgb(15 23 42 / .3); }
 .rt-key:active:not(:disabled) { translate: 0 1px; box-shadow: 0 0 0 rgb(203 213 225); }
 
 /* Coloured button: the same, with a darker edge. */
 .rt-raised {
   box-shadow: 0 3px 0 rgb(15 23 42 / .22), inset 0 1px 0 rgb(255 255 255 / .25);
-  transition: translate .15s ease, box-shadow .15s ease, background-color .15s ease;
+  transition: translate .24s cubic-bezier(.3, 1.5, .6, 1), box-shadow .15s ease, background-color .15s ease;
 }
 .rt-raised:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 5px 0 rgb(15 23 42 / .22), 0 12px 20px -10px rgb(37 99 235 / .45), inset 0 1px 0 rgb(255 255 255 / .3); }
 .rt-raised:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 rgb(15 23 42 / .22); }
 
 .rt-tab-pill {
   position: absolute;
+  left: 0;
   top: 6px;
   bottom: 6px;
   border-radius: 10px;
   background: linear-gradient(180deg, #3b82f6, #2563eb);
   box-shadow: 0 8px 18px -6px rgb(37 99 235 / .6), inset 0 1px 0 rgb(255 255 255 / .35);
-  transition: left .38s cubic-bezier(.2, .8, .2, 1), width .38s cubic-bezier(.2, .8, .2, 1);
+  transition: translate .38s cubic-bezier(.2, .8, .2, 1), width .38s cubic-bezier(.2, .8, .2, 1);
 }
 .rt-tab {
   position: relative;
@@ -61,6 +64,18 @@
 .rt-flip { animation: rt-flip .55s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rt-flip { from { transform: perspective(300px) rotateY(-180deg); } }
 
+/* The highlight behind one of a few choices side by side. */
+.rt-thumb { transition: translate .26s cubic-bezier(.2, .8, .2, 1); }
+
+/* A list that unfolds; `rt-open` while it is. */
+.rt-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+.rt-fold > div { min-height: 0; overflow: hidden; }
+.rt-open { grid-template-rows: 1fr; opacity: 1; }
+
+/* A tick that draws itself. */
+.rt-tick path { stroke-dasharray: 24; animation: rt-tick .3s .06s ease-out both; }
+@keyframes rt-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
 /* Switching pages, and anything that opens over them. Each one runs once and stops.
    rt-pop is for things that open from a point - dialogs, menus, the combobox list - so they grow from
    slightly small rather than appearing fully formed. */
@@ -71,6 +86,7 @@
    position: fixed windows inside it, so they open partway down a long page. A fill keeps <main> a stacking
    context, which puts those same windows underneath the sticky header. */
 .rt-page { animation: rt-fade .3s ease-out; }
+.rt-rows > * { animation: rt-fade .25s ease-out; }
 @keyframes rt-sheet { from { transform: translateY(100%); } }
 
 .rt-fade { animation: rt-fade .18s ease-out both; }
@@ -78,15 +94,15 @@
 .rt-pop { animation: rt-pop .18s cubic-bezier(.2, .8, .2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rt-page, .rt-fade, .rt-pop, .rt-flip, .rt-sheet { animation: none; }
-  .rt-key, .rt-raised, .rt-tab, .rt-tab-pill { transition: none; }
+  .rt-page, .rt-rows > *, .rt-fade, .rt-pop, .rt-flip, .rt-sheet, .rt-tick path { animation: none; }
+  .rt-key, .rt-raised, .rt-tab, .rt-tab-pill, .rt-thumb, .rt-fold { transition: none; }
   .rt-key, .rt-raised { translate: none !important; }
   .rt-tab:hover, .rt-tab:active { transform: none; }
 }
 
 /* Nothing animates on paper. */
 @media print {
-  .rt-page, .rt-fade, .rt-pop, .rt-flip { animation: none; }
+  .rt-page, .rt-rows > *, .rt-fade, .rt-pop, .rt-flip, .rt-tick path { animation: none; }
 }
 
 /* Clicking the logo, a tab, a button or a heading used to drop a text caret and

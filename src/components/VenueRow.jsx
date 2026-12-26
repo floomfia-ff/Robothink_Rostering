@@ -2,6 +2,7 @@ import { useRoster } from '../context/RosterContext.jsx'
 import { blockStatus, countedCoaches } from '../lib/roster.js'
 import CoachChip, { useCoachDrop } from './CoachChip.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
+import { Count } from './Motion.jsx'
 
 // Header colour per day column, like the spreadsheet.
 export const DAY_TONE = {
@@ -65,7 +66,7 @@ function VenueCell({ day, block }) {
   return (
     <div
       {...(target ? drop.props : {})}
-      className={`flex flex-col border-t border-l border-slate-200 ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
+      className={`flex flex-col border-t border-l border-slate-200 transition-colors ${target && drop.over ? 'bg-blue-50' : 'bg-white'} ${
         target ? 'outline-2 -outline-offset-2 outline-dashed outline-blue-300' : ''
       }`}
     >
@@ -137,7 +138,7 @@ function VenueCell({ day, block }) {
 
       <div className="flex items-center justify-between border-t border-slate-100 px-2 py-1 text-[11px] text-slate-500">
         <span>
-          {countedCoaches(block)} coach{countedCoaches(block) === 1 ? '' : 'es'}
+          <Count value={countedCoaches(block)} /> coach{countedCoaches(block) === 1 ? '' : 'es'}
         </span>
         <StatusBadge status={status} />
       </div>

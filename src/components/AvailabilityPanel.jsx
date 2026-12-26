@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
 import { coachDay, dayText, dayTotals, HALVES, LEAVE, leaveTag, todayIndex } from '../lib/roster.js'
 import { GRID_COLS } from './WeeklyGrid.jsx'
+import { Count } from './Motion.jsx'
 import { DayOffMenu, LEAVE_TONE } from './DayOff.jsx'
 import { ChevronDown } from './coachIcons.jsx'
 
@@ -88,12 +89,12 @@ export default function AvailabilityPanel() {
 
       <div className={`${STICKY_NAME} border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700`}>Total Coaches</div>
       {totals.map((t, i) => (
-        <div key={i} className="border-t border-l border-slate-200 bg-blue-50 px-2 py-0.5 text-right text-base font-bold text-blue-900">{t.assigned}</div>
+        <div key={i} className="border-t border-l border-slate-200 bg-blue-50 px-2 py-0.5 text-right text-base font-bold text-blue-900"><Count value={t.assigned} /></div>
       ))}
 
       <div className={`${STICKY_NAME} border-t border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700`}>Coaches Available</div>
       {totals.map((t, i) => (
-        <div key={i} className="border-t border-l border-slate-200 bg-white px-2 py-1 text-right text-sm font-bold text-slate-800">{t.available}</div>
+        <div key={i} className="border-t border-l border-slate-200 bg-white px-2 py-1 text-right text-sm font-bold text-slate-800"><Count value={t.available} /></div>
       ))}
 
       <Group title="Interns" list={coaches.filter((c) => c.employment_type === 'intern')} />
@@ -116,7 +117,7 @@ function Group({ title, list, foldIdle = false }) {
         <span className={`${STICKY_NAME} bg-slate-100`}>{title}</span>
       </div>
       {shown.map((coach) => (
-        <div key={coach.id} className="contents">
+        <div key={coach.id} className={idle.includes(coach) ? 'rt-rows contents' : 'contents'}>
           <div data-coach-row className={`${STICKY_NAME} truncate border-t border-slate-200 bg-slate-50 px-2 py-0.5 text-[13px] leading-5 text-slate-800`}>{coach.name}</div>
           {week.days.map((d) => {
             const s = coachDay(week, d.key, coach)
@@ -130,7 +131,7 @@ function Group({ title, list, foldIdle = false }) {
                 onClick={(e) => setMenu({ coach, day: d, cell: e.currentTarget })}
                 title={`${coach.name}: ${dayText(s)}`}
                 aria-label={`${coach.name} ${d.label}: ${dayText(s)}. Click to change.`}
-                className={`flex items-center justify-between gap-1 border-t border-l border-slate-200 px-2 py-0.5 leading-5 hover:brightness-95 ${menu?.coach.id === coach.id && menu.day.key === d.key ? 'outline-2 -outline-offset-2 outline-blue-600' : ''} ${off ? LEAVE_TONE[s.leave ?? 'off'] : CELL[s.status].cls}`}
+                className={`flex items-center justify-between gap-1 border-t border-l border-slate-200 px-2 py-0.5 leading-5 transition-colors duration-200 motion-reduce:transition-none hover:brightness-95 ${menu?.coach.id === coach.id && menu.day.key === d.key ? 'outline-2 -outline-offset-2 outline-blue-600' : ''} ${off ? LEAVE_TONE[s.leave ?? 'off'] : CELL[s.status].cls}`}
               >
                 <span className="flex min-w-0 flex-1 gap-1 font-medium"><span className="truncate">{s.where && shortVenue(s.where)}</span>{half}</span>
                 {s.half

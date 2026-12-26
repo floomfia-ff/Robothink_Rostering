@@ -3,6 +3,7 @@ import { useRoster } from '../context/RosterContext.jsx'
 import SaveStatus from './SaveStatus.jsx'
 import SearchBox from './SearchBox.jsx'
 import Dialog, { FIELD } from './Dialog.jsx'
+import { Glide } from './Motion.jsx'
 import Removed from './Removed.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
 import { Info, MapPin, Pencil, Plus, School, Trash } from './coachIcons.jsx'
@@ -57,6 +58,7 @@ export default function VenueProfiles() {
 
       <SearchBox value={search} onChange={setSearch} label="Search venues" />
 
+      <Glide watch={shown.map((v) => `${v.kind}${v.id}`).join()} className="space-y-4">
       {GROUPS.map(({ kind, title, Icon, empty }) => {
         const members = shown.filter((v) => v.kind === kind)
         return (
@@ -80,7 +82,7 @@ export default function VenueProfiles() {
                   const selected = editing === key
                   const ok = isValidAddress(v.address)
                   return (
-                    <li key={key} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
+                    <li key={key} data-glide={key} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
                       <button
                         type="button"
                         onClick={() => setEditing(key)}
@@ -113,6 +115,7 @@ export default function VenueProfiles() {
           </section>
         )
       })}
+      </Glide>
 
       <Removed list={removed} noun="preschool" bringBack={(id) => updateVenue('school', id, { active: true })} />
 

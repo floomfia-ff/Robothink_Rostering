@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
-import { HALVES, leaveOn } from '../lib/roster.js'
+import { HALVES, isWeekend, leaveOn } from '../lib/roster.js'
+import { droppedAt } from './Motion.jsx'
 
 const ROLE_BADGE = {
   lead: { mark: '*', title: 'Lead coach', cls: 'bg-amber-400 text-amber-950' },
@@ -31,6 +32,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
     onDrop: (e) => {
       e.preventDefault()
       e.stopPropagation() // the cell under it would otherwise add the coach as well
+      droppedAt(`${dayKey}:${dragging.coachId}`, e)
       swapCoaches(dayKey, dragging.coachId, coach.id)
       setDragging(null)
     },
@@ -48,10 +50,12 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
       : role === 'shadow'
         ? 'opacity-80'
         : ''
-  const base = `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-transform motion-reduce:transition-none ${
+  const base = `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-[scale,opacity] duration-150 motion-reduce:transition-none ${
     swapping ? 'bg-amber-300 text-amber-950' : coach.employment_type === 'intern' ? 'border border-blue-100 bg-blue-100 text-blue-900' : 'border border-slate-300 bg-white text-slate-700'
   } ${role === 'shadow' ? 'italic' : ''} ${focus}`
   const drag = dayKey && {
+    // a weekend's WCP / DV row lists the same people again
+    'data-glide': `${dayKey}:${coach.id}${!blockId && isWeekend(dayKey) ? ':base' : ''}`,
     draggable: true,
     onDragStart: (e) => {
       e.dataTransfer.setData('text/plain', coach.name)
@@ -88,7 +92,7 @@ export default function CoachChip({ coach, role = 'coach', onClick, dayKey, bloc
       onClick={onClick}
       {...drag}
       title={title}
-      className={`${base} cursor-pointer hover:ring-2 hover:ring-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none`}
+      className={`${base} cursor-pointer active:scale-95 hover:ring-2 hover:ring-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none`}
     >
       {content}
     </button>
@@ -104,7 +108,7 @@ export function useCoachDrop(dayKey, toBlockId) {
   const placed = valid && week.days.find((d) => d.key === dayKey).blocks.find((b) => b.coaches.some((c) => c.id === dragging.coachId))
   const alreadyHere = toBlockId ? placed?.id === toBlockId : !placed // dropping here would change nothing
   const ghost = valid && over && !dragging.swapWith && !alreadyHere && (
-    <span aria-hidden="true" className="inline-flex items-center rounded-full border-2 border-dashed border-blue-400 bg-blue-100/70 px-2 py-0.5 text-xs font-medium text-blue-700 opacity-80">
+    <span aria-hidden="true" className="rt-pop inline-flex items-center rounded-full border-2 border-dashed border-blue-400 bg-blue-100/70 px-2 py-0.5 text-xs font-medium text-blue-700 opacity-80">
       + {coachById[dragging.coachId]?.name}
     </span>
   )
@@ -121,6 +125,7 @@ export function useCoachDrop(dayKey, toBlockId) {
         onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setOver(false),
         onDrop: (e) => {
           e.preventDefault()
+          droppedAt(`${dayKey}:${dragging.coachId}`, e)
           moveCoach(dayKey, dragging.coachId, toBlockId)
           setDragging(null) // the dragged chip may unmount, so dragend isn't guaranteed
         },

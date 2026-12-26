@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Fold } from './Motion.jsx'
 import { ChevronDown, Undo } from './coachIcons.jsx'
 
 // Everything taken off the roster, folded away until asked for. Removing marks a row inactive rather than
@@ -28,8 +29,7 @@ export default function Removed({ list, noun, bringBack }) {
         <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {open && (
-        <>
+      <Fold open={open}>
           <p className="mb-3 mt-3 text-sm text-slate-500">
             {noun === 'coach'
               ? 'Off every list and ignored by Auto-Generate, but still named in weeks that were already saved. Bring one back and it behaves as it did before.'
@@ -49,8 +49,7 @@ export default function Removed({ list, noun, bringBack }) {
               </li>
             ))}
           </ul>
-        </>
-      )}
+      </Fold>
     </section>
   )
 }

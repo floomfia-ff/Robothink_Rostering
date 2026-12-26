@@ -5,6 +5,7 @@ import SearchBox from './SearchBox.jsx'
 import { ActionButton } from './HeaderControls.jsx'
 import CoachProfileModal from './CoachProfileModal.jsx'
 import Dialog, { FIELD } from './Dialog.jsx'
+import { Glide } from './Motion.jsx'
 import Removed from './Removed.jsx'
 import { Briefcase, GradCap, Info, MapPin, Pencil, Person, Plus } from './coachIcons.jsx'
 import { coachLevel } from '../lib/roster.js'
@@ -73,6 +74,7 @@ export default function CoachProfiles() {
 
       <SearchBox value={search} onChange={setSearch} label="Search coaches" />
 
+      <Glide watch={shown.map((c) => `${c.id}${c.employment_type}`).join()} className="space-y-4">
       {GROUPS.map(({ type, title, Icon, empty }) => {
         const members = shown.filter((c) => c.employment_type === type).sort((a, b) => a.name.localeCompare(b.name))
         return (
@@ -95,7 +97,7 @@ export default function CoachProfiles() {
                   const selected = editing === c.id
                   const station = c.mrt_station?.trim()
                   return (
-                    <li key={c.id} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
+                    <li key={c.id} data-glide={c.id} className={`group relative rounded-xl border bg-white transition-shadow ${selected ? 'border-blue-400 shadow-md ring-2 ring-blue-100' : 'border-slate-200 hover:shadow-sm'}`}>
                       <button
                         type="button"
                         onClick={() => setEditing(c.id)}
@@ -151,6 +153,7 @@ export default function CoachProfiles() {
           </section>
         )
       })}
+      </Glide>
 
       <Removed list={removed} noun="coach" bringBack={(id) => updateCoach(id, { active: true })} />
 

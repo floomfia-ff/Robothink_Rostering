@@ -3,6 +3,7 @@ import { useRoster } from '../context/RosterContext.jsx'
 import { baseCoaches, blockStatus, coachChoices, coachDay, dayText, dayTotals, HALVES, isWeekend, leaveOn, leaveTag, needsLead, placementOf, todayIndex } from '../lib/roster.js'
 import { trapTab } from '../lib/focusTrap.js'
 import { DayOffChoices } from './DayOff.jsx'
+import { Count, Glide, Leaving, Thumb } from './Motion.jsx'
 import { ActionButton, ChangesSummary, coachWeek, NewWeekPanel, PlanProblems, useWeekActions } from './HeaderControls.jsx'
 import SaveStatus from './SaveStatus.jsx'
 import SentStatus from './SentStatus.jsx'
@@ -114,7 +115,8 @@ export default function PhoneRoster() {
             <More />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1 px-2.5">
+        <div className="relative isolate mx-2.5 grid grid-cols-7 gap-1">
+          <Thumb at={at} count={7} gap="0.25rem" inset="0px" className="rounded-xl bg-linear-to-b from-blue-500 to-blue-600 shadow-md shadow-blue-600/40" />
           {week.days.map((d, i) => {
             const on = i === at
             const needs = d.blocks.some(problem)
@@ -125,10 +127,10 @@ export default function PhoneRoster() {
                 aria-pressed={on}
                 aria-label={`${DAYS[i]} ${d.date}${i === today ? ', today' : ''}${needs ? ', needs attention' : ''}`}
                 onClick={() => show(i)}
-                className={`relative flex h-13 flex-col items-center justify-center rounded-xl text-xs font-semibold ${FOCUS} ${on ? 'bg-linear-to-b from-blue-500 to-blue-600 text-blue-100 shadow-md shadow-blue-600/40' : 'text-slate-500 active:bg-slate-100'}`}
+                className={`relative flex h-13 flex-col items-center justify-center rounded-xl text-xs font-semibold transition-colors duration-200 ${FOCUS} ${on ? 'text-blue-100' : 'text-slate-500 active:bg-slate-100'}`}
               >
                 {DAYS[i].slice(0, 3)}
-                <b className={`text-lg leading-tight ${on ? 'text-white' : i === today ? 'text-blue-600' : 'text-slate-900'}`}>{parseInt(d.date, 10)}</b>
+                <b className={`text-lg leading-tight transition-colors duration-200 ${on ? 'text-white' : i === today ? 'text-blue-600' : 'text-slate-900'}`}>{parseInt(d.date, 10)}</b>
                 {needs && <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />}
               </button>
             )
@@ -136,7 +138,7 @@ export default function PhoneRoster() {
         </div>
       </header>
 
-      <div {...swipe} className="min-h-[70vh] space-y-3 px-3.5 py-4">
+      <div {...swipe} className="min-h-[70vh] space-y-3 overflow-x-clip px-3.5 py-4">
         <PlanProblems />
         {sendError && (
           <p role="alert" className="flex items-start justify-between gap-2 rounded-lg bg-red-50 py-1 pl-3 text-sm text-red-800">
@@ -148,7 +150,7 @@ export default function PhoneRoster() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900">{at === today ? 'Today' : DAYS[at]}</h1>
-            <p className="text-sm text-slate-500">{working} coach{working === 1 ? '' : 'es'} working</p>
+            <p className="text-sm text-slate-500"><Count value={working} /> coach{working === 1 ? '' : 'es'} working</p>
           </div>
           <Choice label="Show" value={byCoach} onChange={setByCoach} options={[[false, weekend ? 'Classes' : 'Schools'], [true, 'Coaches']]} />
         </div>
@@ -165,7 +167,8 @@ export default function PhoneRoster() {
         <SentStatus className="block" />
         <ChangesSummary />
 
-        <div inert={!!checking} className="space-y-3">
+        <div inert={!!checking}>
+        <Glide watch={week} page={`${weekId}:${at}`} className="space-y-3">
         {byCoach ? (
           [['Interns', 'intern'], ['Part-timers', 'part-timer']].map(([title, type]) => (
             <section key={type}>
@@ -211,6 +214,7 @@ export default function PhoneRoster() {
             </p>
           </>
         )}
+        </Glide>
         </div>
       </div>
 
@@ -225,12 +229,12 @@ export default function PhoneRoster() {
       )}
 
       {toast && (
-        <div role="status" className="rt-fade fixed inset-x-3.5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex min-h-13 items-center justify-between gap-2 rounded-xl bg-slate-900 py-1 pr-1.5 pl-4 text-[15px] text-white shadow-xl">
+        <Leaving role="status" className="rt-pop fixed inset-x-3.5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex min-h-13 items-center justify-between gap-2 rounded-xl bg-slate-900 py-1 pr-1.5 pl-4 text-[15px] text-white shadow-xl">
           <span className="py-2">{toast.text}</span>
           {canUndo && (
             <button type="button" onClick={() => { undo(); setToast(null) }} className={`h-11 shrink-0 rounded-lg px-3.5 font-bold text-blue-300 ${FOCUS}`}>Undo</button>
           )}
-        </div>
+        </Leaving>
       )}
     </>
   )
@@ -293,7 +297,8 @@ function Chip({ placed, block, dayKey, onOpen }) {
     <button
       type="button"
       onClick={onOpen}
-      className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold active:scale-[.97] ${FOCUS} ${coach.employment_type === 'intern' ? 'border-blue-200 bg-blue-100 text-blue-900' : 'border-slate-300 bg-white text-slate-700'} ${changed ? 'ring-2 ring-emerald-400 ring-offset-1' : ''}`}
+      data-glide={`${dayKey}:${coach.id}`}
+      className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold transition-[scale] duration-150 active:scale-95 motion-reduce:transition-none ${FOCUS} ${coach.employment_type === 'intern' ? 'border-blue-200 bg-blue-100 text-blue-900' : 'border-slate-300 bg-white text-slate-700'} ${changed ? 'ring-2 ring-emerald-400 ring-offset-1' : ''}`}
     >
       {placed.role === 'lead' && <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold text-amber-950">Lead</span>}
       {placed.role === 'shadow' && <span className="rounded-md bg-sky-600 px-1.5 py-0.5 text-xs font-extrabold text-white">Shadow</span>}
@@ -306,9 +311,10 @@ function Chip({ placed, block, dayKey, onOpen }) {
 // A few answers side by side, one of them on.
 function Choice({ label, value, onChange, options, wide = false }) {
   return (
-    <div role="radiogroup" aria-label={label} className={`flex shrink-0 rounded-xl bg-slate-200 p-1 ${wide ? 'w-full' : ''}`}>
+    <div role="radiogroup" aria-label={label} className={`relative isolate grid shrink-0 auto-cols-fr grid-flow-col rounded-xl bg-slate-200 p-1 ${wide ? 'w-full' : ''}`}>
+      <Thumb at={options.findIndex(([v]) => v === value)} count={options.length} className="rounded-lg bg-white shadow-sm" />
       {options.map(([v, text]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`h-10 flex-1 rounded-lg px-3 text-sm font-semibold ${FOCUS} ${value === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`h-10 rounded-lg px-2.5 text-sm font-semibold transition-colors ${FOCUS} ${value === v ? 'text-slate-900' : 'text-slate-600'}`}>
           {text}
         </button>
       ))}
@@ -336,7 +342,7 @@ function Sheet({ title, sub, onClose, children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
-    <div className="rt-fade fixed inset-0 z-50 flex items-end bg-slate-900/50" onClick={onClose}>
+    <Leaving className="rt-fade fixed inset-0 z-50 flex items-end bg-slate-900/50" onClick={onClose}>
       <div
         ref={box}
         tabIndex={-1}
@@ -355,7 +361,7 @@ function Sheet({ title, sub, onClose, children }) {
         </div>
         <div className="px-4">{children}</div>
       </div>
-    </div>
+    </Leaving>
   )
 }
 

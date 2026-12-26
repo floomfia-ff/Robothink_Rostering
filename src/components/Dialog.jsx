@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Close, Pencil } from './coachIcons.jsx'
 import { trapTab } from '../lib/focusTrap.js'
+import { Leaving } from './Motion.jsx'
 export const FIELD = 'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200'
 const BTN = 'rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
 
@@ -28,7 +29,7 @@ export default function Dialog({ title, onSave, onClose, children }) {
   }
 
   return (
-    <div className="rt-fade fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={onClose}>
+    <Leaving className="rt-fade fixed inset-0 z-50 grid items-start justify-items-center overflow-y-auto bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={onClose}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -60,6 +61,6 @@ export default function Dialog({ title, onSave, onClose, children }) {
           </footer>
         </form>
       </div>
-    </div>
+    </Leaving>
   )
 }

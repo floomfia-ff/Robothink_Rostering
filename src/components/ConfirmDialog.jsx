@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Trash } from './coachIcons.jsx'
 import { trapTab } from '../lib/focusTrap.js'
+import { Leaving } from './Motion.jsx'
 
 const BTN = 'rounded-lg px-4 py-2 text-sm max-md:min-h-12 max-md:text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
 
@@ -18,7 +19,7 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
   }, [])
 
   return (
-    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={onClose}>
+    <Leaving className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={onClose}>
       <div
         ref={box}
         role="alertdialog"
@@ -67,6 +68,6 @@ export default function ConfirmDialog({ title, children, confirmLabel = 'Remove'
           </button>
         </div>
       </div>
-    </div>
+    </Leaving>
   )
 }

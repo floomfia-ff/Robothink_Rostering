@@ -3,6 +3,7 @@ import { useRoster } from '../context/RosterContext.jsx'
 import { coachChoices, dayText, HALVES, needsLead } from '../lib/roster.js'
 import { trapTab } from '../lib/focusTrap.js'
 import CoachChip from './CoachChip.jsx'
+import { Leaving } from './Motion.jsx'
 
 const ROLES = [
   ['lead', '* Lead'],
@@ -44,7 +45,7 @@ export default function CoachSwapModal() {
   }
 
   return (
-    <div className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={closeSwap}>
+    <Leaving className="rt-fade fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-[2px] p-4" onMouseDown={closeSwap}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -138,6 +139,6 @@ export default function CoachSwapModal() {
           </ul>
         </div>
       </div>
-    </div>
+    </Leaving>
   )
 }

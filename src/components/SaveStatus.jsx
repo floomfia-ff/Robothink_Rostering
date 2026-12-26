@@ -1,4 +1,5 @@
 import { useRoster } from '../context/RosterContext.jsx'
+import { Tick } from './coachIcons.jsx'
 
 // Save state next to each page title: changes save themselves, so this only reports how that went.
 export default function SaveStatus() {
@@ -18,6 +19,6 @@ export default function SaveStatus() {
   if (saving === 'saving' || dirty) return <span className="text-xs text-slate-500" aria-live="polite">Saving…</span>
   if (checking === 'late') return <span role="status" className="text-xs font-medium text-amber-800">Couldn&rsquo;t check for changes, so this may be out of date and can&rsquo;t be edited yet. Trying again…</span>
   if (checking) return <span role="status" className="text-xs text-slate-500">Checking for changes…</span>
-  if (saving === 'saved') return <span className="text-xs font-medium text-emerald-700" aria-live="polite">✓ All changes saved</span>
+  if (saving === 'saved') return <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700" aria-live="polite"><Tick /> All changes saved</span>
   return notice ? <span className="text-xs text-slate-500">{notice}</span> : null
 }

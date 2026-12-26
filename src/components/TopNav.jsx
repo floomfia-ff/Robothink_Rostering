@@ -82,7 +82,7 @@ export default function TopNav({ tab, setTab }) {
         </div>
 
         <nav ref={nav} aria-label="Sections" className="relative flex justify-center gap-1 py-1.5">
-          {pill && <span aria-hidden="true" className="rt-tab-pill" style={{ left: pill.left, width: pill.width, transition: pill.slide ? undefined : 'none' }} />}
+          {pill && <span aria-hidden="true" className="rt-tab-pill" style={{ translate: `${pill.left}px`, width: pill.width, transition: pill.slide ? undefined : 'none' }} />}
           {TABS.map(([key, label, Icon]) => (
             <button
               key={key}

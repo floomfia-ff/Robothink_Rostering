@@ -4,6 +4,7 @@ import { ConfirmProvider } from './ConfirmProvider.jsx'
 import AvailabilityPanel from './AvailabilityPanel.jsx'
 import CoachProfiles from './CoachProfiles.jsx'
 import CoachSwapModal from './CoachSwapModal.jsx'
+import { Glide } from './Motion.jsx'
 import HeaderControls from './HeaderControls.jsx'
 import PhoneRoster from './PhoneRoster.jsx'
 import RulesTab from './RulesTab.jsx'
@@ -15,6 +16,16 @@ import { usePhone } from '../lib/phone.js'
 // Takes no input until the roster kept from last time has been checked with the server. No box of its own in the layout.
 function Checked({ children }) {
   return <div inert={!!useRoster().checking} className="contents">{children}</div>
+}
+
+// Names travel to where they are moved, and another week comes in from its side.
+function Week({ children }) {
+  const { week, weekId } = useRoster()
+  return (
+    <div className="min-w-[1380px] overflow-x-clip">
+      <Glide watch={week} page={weekId}>{children}</Glide>
+    </div>
+  )
 }
 
 export default function RosterDashboard() {
@@ -36,8 +47,10 @@ export default function RosterDashboard() {
               {/* one scroll area so the grid and availability columns stay aligned */}
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white print:overflow-visible print:rounded-none print:border-0">
                 <Checked>
-                  <WeeklyGrid />
-                  <AvailabilityPanel />
+                  <Week>
+                    <WeeklyGrid />
+                    <AvailabilityPanel />
+                  </Week>
                 </Checked>
               </div>
               <CoachSwapModal />

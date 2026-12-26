@@ -54,6 +54,10 @@ export const Send = ({ className = 'h-4 w-4' }) => (
 export const CheckCircle = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
 )
+// Draws itself when it appears.
+export const Tick = ({ className = 'h-3.5 w-3.5' }) => (
+  <svg {...base} strokeWidth={3} className={`rt-tick ${className}`}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+)
 export const Alert = ({ className = 'h-4 w-4' }) => (
   <svg {...base} className={className}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
 )

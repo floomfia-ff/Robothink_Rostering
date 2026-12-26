@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useRoster } from '../context/RosterContext.jsx'
+import { copyLeaving, Thumb } from './Motion.jsx'
 import { carriesOn, coachDay, HALVES, LEAVE, leaveTag } from '../lib/roster.js'
 
 export const LEAVE_TONE = {
@@ -17,7 +18,7 @@ const Option = ({ on, className = '', ...button }) => (
     type="button"
     aria-pressed={on}
     {...button}
-    className={`flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-left whitespace-nowrap text-[13px] font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600 max-md:h-12 max-md:text-sm ${on ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100'} ${className}`}
+    className={`flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-left whitespace-nowrap text-[13px] font-semibold text-slate-800 transition-[scale,background-color] duration-100 active:scale-[.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-blue-600 max-md:h-12 max-md:text-sm ${on ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100'} ${className}`}
   />
 )
 
@@ -44,7 +45,8 @@ export function DayOffChoices({ day, coach, onPick }) {
         <Option on={state.status === 'unavailable'} onClick={() => pick('unavailable')}><Tag tone="bg-slate-200 text-slate-500">X</Tag>Not available</Option>
       </div>
       <p className="pt-1 text-xs font-bold text-slate-500 max-md:text-sm">Off or on leave</p>
-      <div role="radiogroup" aria-label="How much of the day" className="grid grid-cols-3 rounded-lg bg-slate-100 p-1">
+      <div role="radiogroup" aria-label="How much of the day" className="relative isolate grid grid-cols-3 rounded-lg bg-slate-100 p-1">
+        <Thumb at={['', 'am', 'pm'].indexOf(half)} count={3} className="rounded-md bg-white shadow-sm" />
         {['', 'am', 'pm'].map((h) => (
           <button
             key={h}
@@ -55,7 +57,7 @@ export function DayOffChoices({ day, coach, onPick }) {
               setHalf(h)
               if (type && h !== (state.half ?? '')) pick(type, h) // already off: this only changes how much of the day
             }}
-            className={`cursor-pointer rounded-md py-1 text-center text-xs leading-tight font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 max-md:py-1.5 max-md:text-sm ${half === h ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+            className={`cursor-pointer rounded-md py-1 text-center transition-colors text-xs leading-tight font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 max-md:py-1.5 max-md:text-sm ${half === h ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'}`}
           >
             {h ? `Works ${HALVES[h].label}` : 'Whole day'}
             <span className="block text-[11px] font-medium max-md:text-xs">{h ? HOURS[h] : 'not in'}</span>
@@ -105,6 +107,8 @@ export function DayOffMenu({ coach, day, cell, onClose }) {
       popover="auto"
       role="dialog"
       aria-label={`${coach.name}, ${day.label} ${day.date}`}
+      // before the browser hides it, so there is still something to copy; shown on the next frame, once it has
+      onBeforeToggle={(e) => e.newState === 'closed' && requestAnimationFrame(copyLeaving(box.current))}
       onToggle={(e) => e.newState === 'closed' && onClose()}
       className="rt-pop fixed inset-auto m-0 w-82 rounded-xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl print:hidden"
     >

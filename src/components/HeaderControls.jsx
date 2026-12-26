@@ -5,9 +5,10 @@ import { sendRoster } from '../lib/api.js'
 import SaveStatus from './SaveStatus.jsx'
 import SentStatus, { nameList, sentWhen } from './SentStatus.jsx'
 import { useConfirm } from './ConfirmProvider.jsx'
+import { Count, Fold, Leaving } from './Motion.jsx'
 import { changedSinceSent, coachDay, halfDayWarnings, HALVES, hasCoaches, isValidSlotTime, leadWarnings, leaveTag, mondayOf, quotaWarnings, ruleWarnings, staffWarnings, unreadWithCoaches } from '../lib/roster.js'
 import { addDays, weekShell } from '../../supabase/functions/roster/logic.js'
-import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Trash, Undo } from './coachIcons.jsx'
+import { Alert, Calendar, CalendarClock, CheckCircle, Close, ChevronDown, Download, Eraser, Plus, Search, Send, Sparkle, Tick, Trash, Undo } from './coachIcons.jsx'
 
 // Shared look for the white buttons: the feedback site's raised keys.
 export const KEY = 'rt-key inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-default disabled:opacity-40'
@@ -48,9 +49,9 @@ function PopMenu({ trigger, className, align = 'right-0', width = 'w-48', childr
         {trigger} <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className={`rt-pop absolute ${align} z-20 mt-2 flex ${width} flex-col gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
+        <Leaving className={`rt-pop absolute ${align} z-20 mt-2 flex ${width} flex-col gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           {typeof children === 'function' ? children(() => setOpen(false)) : children}
-        </div>
+        </Leaving>
       )}
     </div>
   )
@@ -197,7 +198,8 @@ export function ActionButton({ action, ask, label, working, done, failed = 'Fail
   const tone = { done: 'bg-emerald-600 text-white ring-1 ring-emerald-600', failed: 'bg-red-600 text-white ring-1 ring-red-600' }[state]
   return (
     <button type="button" onClick={click} disabled={disabled || state === 'working'} aria-live="polite" className={`${BTN} ${size} ${tone ?? className}`}>
-      {{ idle: label, working, done: `✓ ${done}`, failed }[state]}
+      {/* the label itself is never wrapped, so a button at rest looks as it always did */}
+      {{ idle: label, working, done: <span className="rt-fade inline-flex items-center gap-1.5"><Tick /> {done}</span>, failed: <span className="rt-fade">{failed}</span> }[state]}
     </button>
   )
 }
@@ -315,7 +317,7 @@ export function ChangesSummary() {
   const { changes, clearChanges, coachById } = useRoster()
   if (!changes) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm text-slate-700 print:hidden">
+    <div className="rt-pop flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-sm text-slate-700 print:hidden">
       <span className="h-3 w-3 rounded-full ring-2 ring-emerald-400 ring-offset-1" aria-hidden="true" />
       <span>
         {changes.added.length + changes.newLeads.length + changes.removed.length === 0 ? (
@@ -458,7 +460,7 @@ export default function HeaderControls() {
                 aria-controls="roster-warnings"
                 className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
               >
-                <Alert className="h-4 w-4 text-amber-600" /> {alerts.length} warning{alerts.length === 1 ? '' : 's'}
+                <Alert className="h-4 w-4 text-amber-600" /> <span><Count value={alerts.length} /> warning{alerts.length === 1 ? '' : 's'}</span>
                 <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showWarnings ? 'rotate-180' : ''}`} />
               </button>
             ) : (
@@ -517,7 +519,7 @@ export default function HeaderControls() {
         </div>
 
         {highlight && coachById[highlight] && (
-          <p className="relative mt-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
+          <p className="rt-fade relative mt-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden">
             <b>{coachById[highlight].name}:</b>{' '}
             {coachWeek(week, coachById[highlight])}
           </p>
@@ -526,13 +528,13 @@ export default function HeaderControls() {
 
       <ChangesSummary />
 
-      {showWarnings && alerts.length > 0 && (
-        <ul id="roster-warnings" className="list-disc space-y-0.5 rounded-xl border border-amber-200 bg-amber-50 py-2.5 pr-4 pl-9 text-sm text-amber-900 print:hidden">
+      <Fold id="roster-warnings" open={showWarnings && alerts.length > 0} className="-mt-3">
+        <ul className="mt-3 print:hidden list-disc space-y-0.5 rounded-xl border border-amber-200 bg-amber-50 py-2.5 pr-4 pl-9 text-sm text-amber-900">
           {alerts.map((a) => (
             <li key={a}>{a}</li>
           ))}
         </ul>
-      )}
+      </Fold>
     </header>
   )
 }
