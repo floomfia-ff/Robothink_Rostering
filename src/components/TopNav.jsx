@@ -40,13 +40,17 @@ export function PhoneNav({ tab, setTab }) {
           </div>
         </header>
       )}
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] print:hidden">
-        {TABS.map(([key, , Icon]) => (
-          <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)} className={`flex h-13 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-600 ${tab === key ? 'text-blue-600' : 'text-slate-500'}`}>
-            <Icon className="h-5.5 w-5.5" />
-            {SHORT[key]}
-          </button>
-        ))}
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] print:hidden">
+        <div className="relative grid grid-cols-4">
+          {/* the computer tabs' pill; four equal places, so it needs no measuring */}
+          <span aria-hidden="true" className="rt-tab-pill" style={{ top: 0, bottom: 0, width: '25%', translate: `${TABS.findIndex(([key]) => key === tab) * 100}%` }} />
+          {TABS.map(([key, , Icon]) => (
+            <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)} className={`relative flex h-13 flex-col items-center justify-center gap-1 rounded-[10px] text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 motion-reduce:transition-none ${tab === key ? 'text-white' : 'text-slate-500'}`}>
+              <Icon key={tab === key ? 'on' : 'off'} className={`h-5.5 w-5.5 ${tab === key ? 'rt-flip' : ''}`} />
+              {SHORT[key]}
+            </button>
+          ))}
+        </div>
       </nav>
     </>
   )
